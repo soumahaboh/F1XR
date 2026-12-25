@@ -1,4 +1,4 @@
-// js/grip.js : Méthode la plus directe (reparenting DOM A-Frame)
+// js/grip.js : Le cube se déplace à l'endroit exact de ta main (0 0 0)
 
 export function initGrip({ hands }) {
     if (!hands || hands.length === 0) return;
@@ -17,15 +17,16 @@ export function initGrip({ hands }) {
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
-            // On colle le cube directement sur la manette (à 20 cm devant)
+            // On place le cube directement SUR ta main (0 0 0)
             handEl.appendChild(gripBtn);
-            gripBtn.setAttribute('position', '0 0 -0.2');
+            gripBtn.setAttribute('position', '0 0 0');
             gripBtn.setAttribute('color', '#00cc44'); // VERT
         });
 
         handEl.addEventListener('gripup', () => {
-            // On le détache et on le laisse dans la scène
-            const worldPos = gripBtn.object3D.getWorldPosition(new AFRAME.THREE.Vector3());
+            // On le détache et on le laisse là où il est
+            const worldPos = new AFRAME.THREE.Vector3();
+            gripBtn.object3D.getWorldPosition(worldPos);
             sceneEl.appendChild(gripBtn);
             gripBtn.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
             gripBtn.setAttribute('color', '#ffcc00'); // JAUNE
