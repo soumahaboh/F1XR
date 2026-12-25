@@ -1,0 +1,16 @@
+#btn-ar-top {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    padding: 14px 28px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #000;
+    background-color: #00d2be;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
