@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Laser WebXR</title>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+</head>
+
+<body style="margin: 0; overflow: hidden;">
+
+    <a-scene webxr="optionalFeatures: local-floor;" renderer="alpha: true; antialias: true;" vr-mode-ui="enabled: true">
+
+        <!-- Manettes avec laser (ciblent uniquement la classe .clickable) -->
+        <a-entity laser-controls="hand: right" raycaster="objects: .clickable; lineColor: yellow; far: 5"></a-entity>
+        <a-entity laser-controls="hand: left" raycaster="objects: .clickable; lineColor: yellow; far: 5"></a-entity>
+
+        <!-- Le bouton de test : bleu par défaut, rouge quand le laser est dessus -->
+        <a-box id="mon-bouton" class="clickable" position="0 1.4 -1.2" width="0.45" height="0.25" depth="0.08"
+            color="#0066ff">
+        </a-box>
+
+        <a-text value="Pointe le laser sur le bouton" position="0 1.7 -1.2" align="center" color="#ffffff" width="2.5">
+        </a-text>
+
+    </a-scene>
+
+    <script>
+        const btn = document.getElementById('mon-bouton');
+
+        // Quand le faisceau entre sur le bouton -> ROUGE
+        btn.addEventListener('raycaster-intersected', () => {
+            btn.setAttribute('color', '#ff0000');
+        });
+
+        // Quand le faisceau sort du bouton -> BLEU
+        btn.addEventListener('raycaster-intersected-cleared', () => {
+            btn.setAttribute('color', '#0066ff');
+        });
+    </script>
+
+</body>
+
+</html>
