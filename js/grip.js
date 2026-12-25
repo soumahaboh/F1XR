@@ -1,4 +1,4 @@
-// js/grip.js : Affiche son propre texte 3D + teste le déplacement de gripBtn
+// js/grip.js : Boucle compatible WebXR AR (setInterval)
 
 export function initGrip({ hands }) {
     if (!hands || hands.length === 0) return;
@@ -51,21 +51,19 @@ export function initGrip({ hands }) {
         });
     });
 
-    // Boucle simple sur le moteur de rendu Three.js
-    function loop() {
-        requestAnimationFrame(loop);
+    // Compatible WebXR AR (ne se met pas en pause en mode passthrough)
+    setInterval(() => {
         if (!grabbingHand) return;
 
         grabbingHand.object3D.getWorldPosition(currentHandPos);
+        delta.subVectors(currentHandPos, lastHandPos);
+
+        gripBtn.object3D.position.add(delta);
+        lastHandPos.copy(currentHandPos);
+
         infoText.setAttribute(
             'value',
             `${currentHandPos.x.toFixed(2)}, ${currentHandPos.y.toFixed(2)}, ${currentHandPos.z.toFixed(2)}`
         );
-
-        delta.subVectors(currentHandPos, lastHandPos);
-        gripBtn.object3D.position.add(delta);
-        lastHandPos.copy(currentHandPos);
-    }
-
-    loop();
+    }, 16);
 }
