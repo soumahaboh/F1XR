@@ -7,7 +7,8 @@ const debugText = document.getElementById('debug-text');
 
 // Bouton PASSER EN AR
 if (btnArTop && sceneEl) {
-    btnArTop.addEventListener('click', () => sceneEl.enterVR());
+    //btnArTop.addEventListener('click', () => sceneEl.enterVR());
+    btnArTop.addEventListener('click', () => sceneEl.enterAR());
 }
 
 // Bouton témoin (ROUGE par défaut)
