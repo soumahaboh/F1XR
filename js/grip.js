@@ -1,10 +1,12 @@
-// js/grip.js : Grip (VERT = appuyé / F1 attachée, JAUNE = relâché / F1 posée)
+// js/grip.js : Déplacement direct de la F1 (VERT = appuyé, JAUNE = relâché)
 
 export function initGrip({ f1Root, hands, debugText }) {
     if (!f1Root || !hands || hands.length === 0) return;
 
     const sceneEl = document.querySelector('a-scene');
     if (!sceneEl) return;
+
+    const THREE = AFRAME.THREE;
 
     // Bouton témoin Grip
     const gripBtn = document.createElement('a-box');
@@ -16,29 +18,45 @@ export function initGrip({ f1Root, hands, debugText }) {
     sceneEl.appendChild(gripBtn);
 
     let grabbingHand = null;
-    const originalParent = f1Root.object3D.parent;
+    const lastHandPos = new THREE.Vector3();
+    const currentHandPos = new THREE.Vector3();
+    const delta = new THREE.Vector3();
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
             if (grabbingHand) return;
             grabbingHand = handEl;
 
-            // Attache la F1 directement à la manette en gardant sa position actuelle
-            handEl.object3D.attach(f1Root.object3D);
+            // Mémorise la position de départ de la main
+            handEl.object3D.getWorldPosition(lastHandPos);
 
             gripBtn.setAttribute('color', '#00cc44'); // VERT
-            if (debugText) debugText.setAttribute('value', 'GRIP : F1 ATTACHEE');
+            if (debugText) debugText.setAttribute('value', 'GRIP : ACTIF');
         });
 
         handEl.addEventListener('gripup', () => {
             if (grabbingHand !== handEl) return;
             grabbingHand = null;
 
-            // Pose la F1 dans la scène à sa nouvelle position
-            originalParent.attach(f1Root.object3D);
-
             gripBtn.setAttribute('color', '#ffcc00'); // JAUNE
-            if (debugText) debugText.setAttribute('value', 'GRIP : F1 POSEE');
+            if (debugText) debugText.setAttribute('value', 'GRIP : POSE');
         });
     });
+
+    // Boucle fluide : applique le mouvement exact de la main à f1Root
+    function updateGrab() {
+        requestAnimationFrame(updateGrab);
+        if (!grabbingHand) return;
+
+        grabbingHand.object3D.getWorldPosition(currentHandPos);
+        delta.subVectors(currentHandPos, lastHandPos);
+
+        // Ajoute le déplacement de la main à la F1
+        f1Root.object3D.position.add(delta);
+
+        // Met à jour la position de référence
+        lastHandPos.copy(currentHandPos);
+    }
+
+    updateGrab();
 }
