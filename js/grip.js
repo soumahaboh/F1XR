@@ -1,10 +1,12 @@
-// js/grip.js : Test de déplacement de gripBtn avec attach() natif Three.js
+// js/grip.js : Test de déplacement UNIQUEMENT sur le bouton témoin gripBtn
 
 export function initGrip({ hands, debugText }) {
     if (!hands || hands.length === 0) return;
 
     const sceneEl = document.querySelector('a-scene');
     if (!sceneEl) return;
+
+    const THREE = AFRAME.THREE;
 
     // Bouton témoin Grip (jaune = relâché, vert = appuyé)
     const gripBtn = document.createElement('a-box');
@@ -16,29 +18,40 @@ export function initGrip({ hands, debugText }) {
     sceneEl.appendChild(gripBtn);
 
     let grabbingHand = null;
+    const lastHandPos = new THREE.Vector3();
+    const currentHandPos = new THREE.Vector3();
+    const delta = new THREE.Vector3();
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
             if (grabbingHand) return;
             grabbingHand = handEl;
 
-            handEl.object3D.updateMatrixWorld(true);
-            gripBtn.object3D.updateMatrixWorld(true);
-            handEl.object3D.attach(gripBtn.object3D);
-
+            handEl.object3D.getWorldPosition(lastHandPos);
             gripBtn.setAttribute('color', '#00cc44'); // VERT
-            if (debugText) debugText.setAttribute('value', 'GRIP ATTACH : ACTIF');
+            if (debugText) debugText.setAttribute('value', 'GRIP BOUTON : ACTIF');
         });
 
         handEl.addEventListener('gripup', () => {
             if (grabbingHand !== handEl) return;
             grabbingHand = null;
 
-            sceneEl.object3D.updateMatrixWorld(true);
-            sceneEl.object3D.attach(gripBtn.object3D);
-
             gripBtn.setAttribute('color', '#ffcc00'); // JAUNE
-            if (debugText) debugText.setAttribute('value', 'GRIP ATTACH : POSE');
+            if (debugText) debugText.setAttribute('value', 'GRIP BOUTON : POSE');
         });
     });
+
+    function updateGrab() {
+        requestAnimationFrame(updateGrab);
+        if (!grabbingHand) return;
+
+        grabbingHand.object3D.getWorldPosition(currentHandPos);
+        delta.subVectors(currentHandPos, lastHandPos);
+
+        // Déplace le bouton témoin
+        gripBtn.object3D.position.add(delta);
+        lastHandPos.copy(currentHandPos);
+    }
+
+    updateGrab();
 }
