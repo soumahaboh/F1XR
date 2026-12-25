@@ -1,4 +1,4 @@
-// Orchestrateur principal — Détection laser avec le vrai rayon Quest 3
+// Détection laser WebXR directe depuis la manette + surbrillance visuelle des pneus
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
@@ -35,7 +35,26 @@ if (btnPlus) {
     });
 }
 
-// --- Détection laser Three.js pur utilisant le vrai rayon des manettes ---
+// --- Utilitaire : appliquer / retirer une surbrillance bleue sur un objet 3D ---
+function setHighlight(obj, active) {
+    if (!obj) return;
+    obj.traverse((child) => {
+        if (child.isMesh && child.material) {
+            if (child.userData.origEmissive === undefined) {
+                child.userData.origEmissive = child.material.emissive
+                    ? child.material.emissive.getHex()
+                    : 0x000000;
+                child.userData.origIntensity = child.material.emissiveIntensity || 0;
+            }
+            if (child.material.emissive) {
+                child.material.emissive.setHex(active ? 0x0088ff : child.userData.origEmissive);
+                child.material.emissiveIntensity = active ? 1.5 : child.userData.origIntensity;
+            }
+        }
+    });
+}
+
+// --- Détection laser Three.js pur ---
 f1Model.addEventListener('model-loaded', () => {
     const THREE = AFRAME.THREE;
     const modelObj = f1Model.getObject3D('mesh');
@@ -43,35 +62,56 @@ f1Model.addEventListener('model-loaded', () => {
 
     const tireAvG = modelObj.getObjectByName('tireAvG');
     const tireArD = modelObj.getObjectByName('tireArD');
+    const targets = [tireAvG, tireArD].filter(Boolean);
 
     const raycaster = new THREE.Raycaster();
+    const origin = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
 
-    function testerLaserThreeJS() {
-        requestAnimationFrame(testerLaserThreeJS);
-        if (!debugText) return;
+    function testerLaser() {
+        requestAnimationFrame(testerLaser);
 
-        let texte = `Aucune piece | AvG:${tireAvG ? 'OK' : 'X'} ArD:${tireArD ? 'OK' : 'X'}`;
+        let hitName = null;
 
         for (const handEl of hands) {
-            const rComp = handEl && handEl.components && handEl.components.raycaster;
-            if (!rComp || !rComp.raycaster) continue;
+            if (!handEl || !handEl.object3D) continue;
 
-            // On copie la trajectoire exacte du laser blanc affiché dans le Quest 3
-            raycaster.ray.copy(rComp.raycaster.ray);
+            // Récupération fiable de la position et de l'orientation monde de la manette
+            handEl.object3D.getWorldPosition(origin);
+            handEl.object3D.getWorldQuaternion(quat);
+            direction.set(0, 0, -1).applyQuaternion(quat).normalize();
 
-            // Test direct sur les deux pneus (avec leurs sous-maillages)
-            if (tireAvG && raycaster.intersectObject(tireAvG, true).length > 0) {
-                texte = 'DETECTE : tireAvG (Avant Gauche)';
-                break;
-            }
-            if (tireArD && raycaster.intersectObject(tireArD, true).length > 0) {
-                texte = 'DETECTE : tireArD (Arriere Droite)';
-                break;
+            raycaster.set(origin, direction);
+
+            const hits = raycaster.intersectObjects(targets, true);
+            if (hits.length > 0) {
+                // On remonte pour identifier si c'est tireAvG ou tireArD
+                let cur = hits[0].object;
+                while (cur) {
+                    if (cur === tireAvG) { hitName = 'tireAvG'; break; }
+                    if (cur === tireArD) { hitName = 'tireArD'; break; }
+                    cur = cur.parent;
+                }
+                if (hitName) break;
             }
         }
 
-        debugText.setAttribute('value', texte);
+        // Action visuelle immédiate sur la roue pointée
+        setHighlight(tireAvG, hitName === 'tireAvG');
+        setHighlight(tireArD, hitName === 'tireArD');
+
+        if (debugText) {
+            if (hitName) {
+                debugText.setAttribute('value', `TOUCHE : ${hitName}`);
+            } else {
+                debugText.setAttribute(
+                    'value',
+                    `Rien | AvG:${tireAvG ? 'OK' : 'X'} ArD:${tireArD ? 'OK' : 'X'}`
+                );
+            }
+        }
     }
 
-    testerLaserThreeJS();
+    testerLaser();
 });
