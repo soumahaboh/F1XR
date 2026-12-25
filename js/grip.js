@@ -1,62 +1,44 @@
-// js/grip.js : Déplacement direct de la F1 (VERT = appuyé, JAUNE = relâché)
+// js/grip.js : Test de déplacement de gripBtn avec attach() natif Three.js
 
-export function initGrip({ f1Root, hands, debugText }) {
-    if (!f1Root || !hands || hands.length === 0) return;
+export function initGrip({ hands, debugText }) {
+    if (!hands || hands.length === 0) return;
 
     const sceneEl = document.querySelector('a-scene');
     if (!sceneEl) return;
 
-    const THREE = AFRAME.THREE;
-
-    // Bouton témoin Grip
+    // Bouton témoin Grip (jaune = relâché, vert = appuyé)
     const gripBtn = document.createElement('a-box');
     gripBtn.setAttribute('width', '0.35');
     gripBtn.setAttribute('height', '0.18');
     gripBtn.setAttribute('depth', '0.05');
     gripBtn.setAttribute('position', '0.45 1.65 -1.1');
-    gripBtn.setAttribute('color', '#ffcc00'); // JAUNE (relâché)
+    gripBtn.setAttribute('color', '#ffcc00');
     sceneEl.appendChild(gripBtn);
 
     let grabbingHand = null;
-    const lastHandPos = new THREE.Vector3();
-    const currentHandPos = new THREE.Vector3();
-    const delta = new THREE.Vector3();
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
             if (grabbingHand) return;
             grabbingHand = handEl;
 
-            // Mémorise la position de départ de la main
-            handEl.object3D.getWorldPosition(lastHandPos);
+            handEl.object3D.updateMatrixWorld(true);
+            gripBtn.object3D.updateMatrixWorld(true);
+            handEl.object3D.attach(gripBtn.object3D);
 
             gripBtn.setAttribute('color', '#00cc44'); // VERT
-            if (debugText) debugText.setAttribute('value', 'GRIP : ACTIF');
+            if (debugText) debugText.setAttribute('value', 'GRIP ATTACH : ACTIF');
         });
 
         handEl.addEventListener('gripup', () => {
             if (grabbingHand !== handEl) return;
             grabbingHand = null;
 
+            sceneEl.object3D.updateMatrixWorld(true);
+            sceneEl.object3D.attach(gripBtn.object3D);
+
             gripBtn.setAttribute('color', '#ffcc00'); // JAUNE
-            if (debugText) debugText.setAttribute('value', 'GRIP : POSE');
+            if (debugText) debugText.setAttribute('value', 'GRIP ATTACH : POSE');
         });
     });
-
-    // Boucle fluide : applique le mouvement exact de la main à f1Root
-    function updateGrab() {
-        requestAnimationFrame(updateGrab);
-        if (!grabbingHand) return;
-
-        grabbingHand.object3D.getWorldPosition(currentHandPos);
-        delta.subVectors(currentHandPos, lastHandPos);
-
-        // Ajoute le déplacement de la main à la F1
-        f1Root.object3D.position.add(delta);
-
-        // Met à jour la position de référence
-        lastHandPos.copy(currentHandPos);
-    }
-
-    updateGrab();
 }
