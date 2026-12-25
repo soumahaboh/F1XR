@@ -1,50 +1,29 @@
-// js/grip.js : Attraper, déplacer et poser toute la F1 avec le bouton Grip
+// js/grip.js : Test simple du bouton Grip (VERT = appuyé, JAUNE = relâché)
 
-export function initGrip({ f1Root, hands, debugText }) {
-    if (!f1Root || !hands || hands.length === 0) return;
+export function initGrip({ hands, debugText }) {
+    if (!hands || hands.length === 0) return;
 
-    const THREE = AFRAME.THREE;
-    let grabbingHand = null;
+    const sceneEl = document.querySelector('a-scene');
+    if (!sceneEl) return;
 
-    const offsetMatrix = new THREE.Matrix4();
-    const invHandMatrix = new THREE.Matrix4();
-    const targetMatrix = new THREE.Matrix4();
-    const pos = new THREE.Vector3();
-    const quat = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
+    // Bouton témoin Grip (placé juste à côté du bouton laser)
+    const gripBtn = document.createElement('a-box');
+    gripBtn.setAttribute('width', '0.35');
+    gripBtn.setAttribute('height', '0.18');
+    gripBtn.setAttribute('depth', '0.05');
+    gripBtn.setAttribute('position', '0.45 1.65 -1.1');
+    gripBtn.setAttribute('color', '#ffcc00'); // JAUNE par défaut (relâché)
+    sceneEl.appendChild(gripBtn);
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
-            if (grabbingHand) return;
-            grabbingHand = handEl;
-
-            handEl.object3D.updateMatrixWorld(true);
-            f1Root.object3D.updateMatrixWorld(true);
-            invHandMatrix.copy(handEl.object3D.matrixWorld).invert();
-            offsetMatrix.multiplyMatrices(invHandMatrix, f1Root.object3D.matrixWorld);
-
-            if (debugText) debugText.setAttribute('value', 'GRIP ACTIF');
+            gripBtn.setAttribute('color', '#00cc44'); // VERT (appuyé)
+            if (debugText) debugText.setAttribute('value', 'GRIP : APPUYE (VERT)');
         });
 
         handEl.addEventListener('gripup', () => {
-            if (grabbingHand === handEl) {
-                grabbingHand = null;
-                if (debugText) debugText.setAttribute('value', 'F1 posee');
-            }
+            gripBtn.setAttribute('color', '#ffcc00'); // JAUNE (relâché)
+            if (debugText) debugText.setAttribute('value', 'GRIP : RELACHE (JAUNE)');
         });
     });
-
-    function updateGrab() {
-        requestAnimationFrame(updateGrab);
-        if (!grabbingHand) return;
-
-        grabbingHand.object3D.updateMatrixWorld(true);
-        targetMatrix.multiplyMatrices(grabbingHand.object3D.matrixWorld, offsetMatrix);
-        targetMatrix.decompose(pos, quat, scale);
-
-        f1Root.object3D.position.copy(pos);
-        f1Root.object3D.quaternion.copy(quat);
-    }
-
-    updateGrab();
 }
