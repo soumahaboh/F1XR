@@ -8,6 +8,8 @@ const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
 const f1Root = document.getElementById('f1-root');
 const f1Model = document.getElementById('f1-model');
+const infoPanel = document.getElementById('info-panel');
+const mainDock = document.getElementById('main-dock');
 const debugText = document.getElementById('debug-text');
 
 const hands = [
@@ -20,7 +22,10 @@ if (btnArTop && sceneEl) {
     btnArTop.addEventListener('click', () => sceneEl.enterAR());
 }
 
+// Liste des objets déplaçables au Grip uniquement quand on les pointe
+const draggableTargets = [f1Root, infoPanel, mainDock].filter(Boolean);
+
 // Modules
 initLaserDetection({ sceneEl, f1Model, debugText });
-initGrip({ f1Root, hands, debugText });
+initGrip({ targets: draggableTargets, hands, debugText });
 initCatalog();

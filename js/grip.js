@@ -1,49 +1,55 @@
-// js/grip.js : Attraper et déplacer toute la F1 (f1-root) avec Object3D.attach()
+// js/grip.js : Attraper et déplacer l'objet pointé par le laser avec Object3D.attach()
 
-export function initGrip({ f1Root, hands, debugText }) {
-    if (!f1Root || !hands || hands.length === 0) return;
+export function initGrip({ targets, hands, debugText }) {
+    if (!targets || targets.length === 0 || !hands || hands.length === 0) return;
 
     const sceneEl = document.querySelector('a-scene');
     if (!sceneEl) return;
 
-    // Bouton témoin Grip (JAUNE = relâché, VERT = F1 attachée)
-    const gripBtn = document.createElement('a-box');
-    gripBtn.setAttribute('width', '0.18');
-    gripBtn.setAttribute('height', '0.18');
-    gripBtn.setAttribute('depth', '0.18');
-    gripBtn.setAttribute('position', '0.45 1.65 -1.1');
-    gripBtn.setAttribute('color', '#ffcc00');
-    sceneEl.appendChild(gripBtn);
-
     let grabbingHand = null;
+    let grabbedTarget = null;
 
     hands.forEach((handEl) => {
         handEl.addEventListener('gripdown', () => {
             if (grabbingHand) return;
+
+            const raycaster = handEl.components.raycaster;
+            const intersected = raycaster ? raycaster.intersectedEls : [];
+            if (intersected.length === 0) return;
+
+            // Trouve le premier objet déplaçable qui correspond à l'élément pointé (ou à son enfant)
+            const target = targets.find((t) =>
+                intersected.some((el) => el === t || t.contains(el))
+            );
+            if (!target) return;
+
             grabbingHand = handEl;
+            grabbedTarget = target;
 
-            // On synchronise les matrices mondiales (doc Three.js Object3D)
+            // Synchronise les matrices mondiales puis attache à la main
             handEl.object3D.updateMatrixWorld(true);
-            f1Root.object3D.updateMatrixWorld(true);
+            target.object3D.updateMatrixWorld(true);
+            handEl.object3D.attach(target.object3D);
 
-            // Attache native Three.js : la F1 suit position + rotation de la main
-            handEl.object3D.attach(f1Root.object3D);
-
-            gripBtn.setAttribute('color', '#00cc44'); // VERT
-            if (debugText) debugText.setAttribute('value', 'F1 ATTACHEE (GRIP)');
+            if (debugText) {
+                debugText.setAttribute('value', `ATTRAPE : ${target.id}`);
+            }
         });
 
         handEl.addEventListener('gripup', () => {
-            if (grabbingHand !== handEl) return;
-            grabbingHand = null;
+            if (grabbingHand !== handEl || !grabbedTarget) return;
 
-            // On resynchronise et on re-attache la F1 à la scène
+            // Re-attache l'objet à la scène là où il a été posé
             sceneEl.object3D.updateMatrixWorld(true);
-            f1Root.object3D.updateMatrixWorld(true);
-            sceneEl.object3D.attach(f1Root.object3D);
+            grabbedTarget.object3D.updateMatrixWorld(true);
+            sceneEl.object3D.attach(grabbedTarget.object3D);
 
-            gripBtn.setAttribute('color', '#ffcc00'); // JAUNE
-            if (debugText) debugText.setAttribute('value', 'F1 POSEE');
+            if (debugText) {
+                debugText.setAttribute('value', `POSE : ${grabbedTarget.id}`);
+            }
+
+            grabbingHand = null;
+            grabbedTarget = null;
         });
     });
 }
