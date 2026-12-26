@@ -1,4 +1,4 @@
-// js/catalog.js : CardView flottante avec miniature 3D réelle extraite de f1.glb
+// js/catalog.js : Grille flottante de miniatures 3D en rotation (sans cardView)
 
 export function initCatalog() {
     const sceneEl = document.querySelector('a-scene');
@@ -7,83 +7,88 @@ export function initCatalog() {
 
     const THREE = AFRAME.THREE;
 
-    // 1. Conteneur flottant du catalogue (CardView)
-    const card = document.createElement('a-plane');
-    card.setAttribute('id', 'catalog-card-tireAvG');
-    card.setAttribute('class', 'cliquable');
-    card.setAttribute('position', '-0.65 1.45 -1.1'); // Placé à gauche de la F1
-    card.setAttribute('rotation', '0 15 0');          // Légèrement tourné vers toi
-    card.setAttribute('width', '0.52');
-    card.setAttribute('height', '0.20');
-    card.setAttribute('color', '#111827');
-    card.setAttribute('material', 'shader: flat; opacity: 0.9; transparent: true;');
+    // Conteneur de toute la grille (positionné à gauche de la F1)
+    const gridRoot = document.createElement('a-entity');
+    gridRoot.setAttribute('id', 'parts-catalog-grid');
+    gridRoot.setAttribute('position', '-0.75 1.45 -1.1');
+    gridRoot.setAttribute('rotation', '0 15 0');
+    sceneEl.appendChild(gridRoot);
 
-    // 2. Emplacement de la miniature 3D (à gauche de la carte, un peu devant)
-    const thumbHolder = document.createElement('a-entity');
-    thumbHolder.setAttribute('position', '-0.17 0 0.06');
-    // Légère rotation continue pour voir le relief en AR
-    thumbHolder.setAttribute(
-        'animation',
-        'property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear'
-    );
-    card.appendChild(thumbHolder);
+    // Paramètres de la grille
+    const MAX_ITEMS = 4;     // Pour tester 4 pièces (mets 16, 100... plus tard)
+    const SPACING = 0.22;    // Espace entre chaque pièce (en mètres)
+    const THUMB_SIZE = 0.12; // Taille max de chaque miniature 3D (12 cm)
 
-    // 3. Texte principal
-    const title = document.createElement('a-text');
-    title.setAttribute('value', 'Pneu Avant Gauche');
-    title.setAttribute('color', '#ffffff');
-    title.setAttribute('width', '0.65');
-    title.setAttribute('position', '-0.06 0.03 0.01');
-    card.appendChild(title);
-
-    // 4. Sous-texte (ID exact)
-    const subtitle = document.createElement('a-text');
-    subtitle.setAttribute('value', 'ID : tireAvG');
-    subtitle.setAttribute('color', '#00d2be');
-    subtitle.setAttribute('width', '0.55');
-    subtitle.setAttribute('position', '-0.06 -0.04 0.01');
-    card.appendChild(subtitle);
-
-    sceneEl.appendChild(card);
-
-    // 5. Fonction qui clone la vraie pièce 3D et la normalise dans la carte
-    function loadThumbnail(partName) {
+    function buildGrid() {
         const model = f1ModelEl.getObject3D('mesh');
         if (!model) return;
 
-        const targetPart = model.getObjectByName(partName);
-        if (!targetPart) {
-            subtitle.setAttribute('value', `${partName} introuvable`);
-            return;
-        }
+        // 1. Récupère les 4 premières pièces (en mettant tireAvG en premier s'il existe)
+        const parts = [];
+        const tireAvG = model.getObjectByName('tireAvG');
+        if (tireAvG) parts.push(tireAvG);
 
-        const cloned = targetPart.clone(true);
+        model.traverse((obj) => {
+            if (parts.length >= MAX_ITEMS) return;
+            if (obj.isMesh && obj !== tireAvG && !parts.includes(obj)) {
+                parts.push(obj);
+            }
+        });
 
-        // Mesure la taille et le centre réels de la pièce
-        const box = new THREE.Box3().setFromObject(cloned);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
+        // 2. Calcul automatique de la grille carrée (ex: 4 -> 2x2, 16 -> 4x4, 100 -> 10x10)
+        const cols = Math.ceil(Math.sqrt(parts.length));
+        const rows = Math.ceil(parts.length / cols);
 
-        // Recentre la pièce sur son propre pivot (0, 0, 0)
-        cloned.position.sub(center);
+        // 3. Place chaque miniature 3D dans la grille
+        parts.forEach((part, index) => {
+            const col = index % cols;
+            const row = Math.floor(index / cols);
 
-        // Mise à l'échelle pour tenir dans ~11 cm (0.11 m)
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scaleFactor = 0.11 / maxDim;
+            // Centre la grille autour de gridRoot
+            const x = (col - (cols - 1) / 2) * SPACING;
+            const y = ((rows - 1) / 2 - row) * SPACING;
 
-        const pivot = new THREE.Group();
-        pivot.add(cloned);
-        pivot.scale.setScalar(scaleFactor);
+            // Support animé en rotation
+            const holder = document.createElement('a-entity');
+            holder.setAttribute('position', `${x} ${y} 0`);
+            holder.setAttribute(
+                'animation',
+                'property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear'
+            );
 
-        thumbHolder.setObject3D('mesh', pivot);
+            // Clone + recentrage + mise à l'échelle
+            const cloned = part.clone(true);
+            const box = new THREE.Box3().setFromObject(cloned);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            cloned.position.sub(center);
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scaleFactor = THUMB_SIZE / maxDim;
+
+            const pivot = new THREE.Group();
+            pivot.add(cloned);
+            pivot.scale.setScalar(scaleFactor);
+
+            holder.setObject3D('mesh', pivot);
+            gridRoot.appendChild(holder);
+
+            // Petit label flottant juste sous la pièce
+            const label = document.createElement('a-text');
+            label.setAttribute('value', part.name || `Piece ${index + 1}`);
+            label.setAttribute('align', 'center');
+            label.setAttribute('color', '#00d2be');
+            label.setAttribute('width', '0.45');
+            label.setAttribute('position', `${x} ${y - 0.09} 0`);
+            gridRoot.appendChild(label);
+        });
     }
 
-    // Si la F1 est déjà chargée, on clone tout de suite ; sinon on attend 'model-loaded'
     if (f1ModelEl.getObject3D('mesh')) {
-        loadThumbnail('tireAvG');
+        buildGrid();
     } else {
-        f1ModelEl.addEventListener('model-loaded', () => loadThumbnail('tireAvG'));
+        f1ModelEl.addEventListener('model-loaded', buildGrid);
     }
 }
