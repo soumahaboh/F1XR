@@ -2,6 +2,7 @@
 
 import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
+import { initCatalog } from './catalog.js';
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
@@ -22,3 +23,4 @@ if (btnArTop && sceneEl) {
 // Modules
 initLaserDetection({ sceneEl, f1Model, debugText });
 initGrip({ f1Root, hands, debugText });
+initCatalog();
