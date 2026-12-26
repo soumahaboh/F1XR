@@ -1,7 +1,7 @@
 // js/explodeView.js
 AFRAME.registerComponent('auto-explode', {
     schema: {
-        distance: { type: 'number', default: 0.5 }, // Distance de départ
+        distance: { type: 'number', default: 0.5 }, // Multiplicateur d'éclatement
         speed: { type: 'number', default: 0.1 }     // Fluidité
     },
 
@@ -22,51 +22,61 @@ AFRAME.registerComponent('auto-explode', {
 
         model.updateMatrixWorld(true);
 
-        // 1. Calcule le centre global réel de la voiture
+        // 1. Calcule la boîte englobante et le centre de toute la voiture
         const box = new THREE.Box3().setFromObject(model);
-        const modelWorldCenter = new THREE.Vector3();
-        box.getCenter(modelWorldCenter);
+        const worldCenter = new THREE.Vector3();
+        box.getCenter(worldCenter);
 
-        // Convertit ce centre dans le repère du modèle lui-même
-        const modelCenter = model.worldToLocal(modelWorldCenter.clone());
-
+        // 2. Récupère UNIQUEMENT les meshes individuels, et calcule leur position finale
+        // en coordonnées MONDIALES converties proprement au moment de l'initialisation
         this.parts = [];
-
-        // 2. Parcourt tous les meshes et calcule leur VRAIE direction depuis le centre
+        const meshes = [];
         model.traverse((node) => {
             if (node.isMesh && node.parent) {
-                const originalPos = node.position.clone();
-
-                // Centre réel de cette pièce dans le repère du modèle
-                const partBox = new THREE.Box3().setFromObject(node);
-                const partWorldCenter = new THREE.Vector3();
-                partBox.getCenter(partWorldCenter);
-                const partCenter = model.worldToLocal(partWorldCenter);
-
-                // Direction pure vers l'extérieur (longueur = 1 pour TOUTES les pièces)
-                const dir = partCenter.sub(modelCenter);
-                if (dir.lengthSq() < 0.0001) {
-                    dir.set(0, 1, 0);
-                } else {
-                    dir.normalize();
-                }
-
-                // Convertit uniquement la DIRECTION (pas la position !) dans le repère du parent
-                // -> Aucune dérive quand tu déplaces la F1 sur la table,
-                // -> Aucune explosion de la roue arrière droite !
-                const invParentQuat = new THREE.Quaternion();
-                node.parent.getWorldQuaternion(invParentQuat).invert();
-                const modelWorldQuat = new THREE.Quaternion();
-                model.getWorldQuaternion(modelWorldQuat);
-
-                const localDir = dir.clone().applyQuaternion(modelWorldQuat).applyQuaternion(invParentQuat).normalize();
-
-                this.parts.push({
-                    mesh: node,
-                    originalPos: originalPos,
-                    dir: localDir
-                });
+                meshes.push(node);
             }
+        });
+
+        meshes.forEach((node, index) => {
+            const originalPos = node.position.clone();
+
+            // Calcule le centre réel du mesh
+            const partBox = new THREE.Box3().setFromObject(node);
+            const partWorldCenter = new THREE.Vector3();
+            partBox.getCenter(partWorldCenter);
+
+            // Direction pure vers l'extérieur (du centre de la voiture vers cette pièce)
+            const worldDir = partWorldCenter.clone().sub(worldCenter);
+            if (worldDir.lengthSq() < 0.0001) {
+                worldDir.set(0, 1, 0);
+            } else {
+                worldDir.normalize();
+            }
+
+            // Petite dispersion unique par pièce pour éviter que 2 pièces au même centre restent collées
+            const jitter = new THREE.Vector3(
+                Math.sin(index * 12.9898) * 0.08,
+                Math.abs(Math.cos(index * 78.233)) * 0.08,
+                Math.sin(index * 37.719) * 0.08
+            );
+            worldDir.add(jitter).normalize();
+
+            // ASTUCE CLEF : on convertit un vecteur de longueur 1 dans le repère du parent
+            // en mesurant l'écart entre le point (0,0,0) et le point (worldDir) dans ce parent.
+            // -> Ça annule AUTOMATIQUEMENT les échelles bizarres (comme la roue arrière droite) !
+            const invParentMatrix = new THREE.Matrix4().copy(node.parent.matrixWorld).invert();
+            const localDir = worldDir.clone().transformDirection(invParentMatrix).normalize();
+
+            // Récupère l'échelle réelle du parent pour ne jamais amplifier le déplacement
+            const parentScale = new THREE.Vector3();
+            node.parent.getWorldScale(parentScale);
+            const avgScale = (Math.abs(parentScale.x) + Math.abs(parentScale.y) + Math.abs(parentScale.z)) / 3 || 1;
+
+            this.parts.push({
+                mesh: node,
+                originalPos: originalPos,
+                dir: localDir.divideScalar(avgScale)
+            });
         });
 
         console.log(`[auto-explode] Prêt ! ${this.parts.length} pièces indexées.`);
