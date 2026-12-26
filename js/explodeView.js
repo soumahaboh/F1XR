@@ -20,55 +20,51 @@ AFRAME.registerComponent('auto-explode', {
         const model = this.el.getObject3D('mesh');
         if (!model) return;
 
+        model.updateMatrixWorld(true);
+
+        // 1. Calcule le centre global réel de la voiture
+        const box = new THREE.Box3().setFromObject(model);
+        const modelWorldCenter = new THREE.Vector3();
+        box.getCenter(modelWorldCenter);
+
+        // Convertit ce centre dans le repère du modèle lui-même
+        const modelCenter = model.worldToLocal(modelWorldCenter.clone());
+
         this.parts = [];
 
-        // 1. Centre moyen en coordonnées locales
-        const center = new THREE.Vector3();
-        let count = 0;
-
-        model.traverse((node) => {
-            if (node.isMesh) {
-                center.add(node.position);
-                count++;
-            }
-        });
-
-        if (count > 0) center.divideScalar(count);
-
-        // 2. Sauvegarde de la position d'origine et de la direction normalisée (unitaire)
+        // 2. Parcourt tous les meshes et calcule leur VRAIE direction depuis le centre
         model.traverse((node) => {
             if (node.isMesh && node.parent) {
                 const originalPos = node.position.clone();
-                const dir = originalPos.clone().sub(center);
 
-                if (dir.lengthSq() < 0.0001 && node.geometry) {
-                    node.geometry.computeBoundingBox();
-                    const geoCenter = new THREE.Vector3();
-                    node.geometry.boundingBox.getCenter(geoCenter);
-                    dir.copy(geoCenter).sub(center);
-                }
+                // Centre réel de cette pièce dans le repère du modèle
+                const partBox = new THREE.Box3().setFromObject(node);
+                const partWorldCenter = new THREE.Vector3();
+                partBox.getCenter(partWorldCenter);
+                const partCenter = model.worldToLocal(partWorldCenter);
 
+                // Direction pure vers l'extérieur (longueur = 1 pour TOUTES les pièces)
+                const dir = partCenter.sub(modelCenter);
                 if (dir.lengthSq() < 0.0001) {
                     dir.set(0, 1, 0);
                 } else {
                     dir.normalize();
                 }
 
-                // Compense l'échelle du parent (corrige la roue arrière droite)
-                const parentScale = new THREE.Vector3();
-                node.parent.getWorldScale(parentScale);
-                const rootScale = new THREE.Vector3();
-                model.getWorldScale(rootScale);
+                // Convertit uniquement la DIRECTION (pas la position !) dans le repère du parent
+                // -> Aucune dérive quand tu déplaces la F1 sur la table,
+                // -> Aucune explosion de la roue arrière droite !
+                const invParentQuat = new THREE.Quaternion();
+                node.parent.getWorldQuaternion(invParentQuat).invert();
+                const modelWorldQuat = new THREE.Quaternion();
+                model.getWorldQuaternion(modelWorldQuat);
 
-                let scaleFactor = 1;
-                if (parentScale.x > 0 && rootScale.x > 0) {
-                    scaleFactor = rootScale.x / parentScale.x;
-                }
+                const localDir = dir.clone().applyQuaternion(modelWorldQuat).applyQuaternion(invParentQuat).normalize();
 
                 this.parts.push({
                     mesh: node,
                     originalPos: originalPos,
-                    dir: dir.multiplyScalar(scaleFactor)
+                    dir: localDir
                 });
             }
         });
@@ -83,7 +79,6 @@ AFRAME.registerComponent('auto-explode', {
     },
 
     adjustDistance: function (delta) {
-        // Arrondit à 1 décimale pour éviter les bugs 0.30000000004 en JavaScript
         const next = Math.max(0.1, Math.round((this.data.distance + delta) * 10) / 10);
         this.el.setAttribute('auto-explode', 'distance', next);
         return next;
@@ -149,7 +144,6 @@ AFRAME.registerComponent('explode-step', {
 
             const newDist = explodeComp.adjustDistance(this.data.delta);
 
-            // Met à jour le texte du bouton principal pour que tu voies le chiffre exact
             if (this.data.label) {
                 const textEl = this.data.label.querySelector('a-text');
                 if (textEl) {
