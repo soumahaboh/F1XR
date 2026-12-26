@@ -8,7 +8,7 @@
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <script src="js/explodeView.js"></script>
     <script src="js/showcase.js"></script>
-    <script src="js/uiPanel.js?v=2"></script>
+    <script src="js/uiPanel.js?v=3"></script>
 </head>
 
 <body>
@@ -16,9 +16,9 @@
 
     <a-scene xr-mode-ui="enabled: false;" webxr="optionalFeatures: hit-test, local-floor;"
         renderer="alpha: true; antialias: true;" cursor="rayOrigin: mouse" raycaster="objects: .cliquable">
-        <!-- Voile d'assombrissement du passthrough (style Cosmic XR) -->
+        <!-- Voile d'assombrissement du passthrough figé à 95% (style Cosmic XR) -->
         <a-sphere id="dim-sphere" radius="12"
-            material="color: #000000; opacity: 0.50; transparent: true; side: back; depthWrite: false; shader: flat;"></a-sphere>
+            material="color: #000000; opacity: 0.95; transparent: true; side: back; depthWrite: false; shader: flat;"></a-sphere>
 
         <!-- Lumières -->
         <a-light type="ambient" intensity="1.2"></a-light>
@@ -53,12 +53,6 @@
         <a-plane id="btn-explode" class="cliquable" position="0 1.50 -0.95" width="0.48" height="0.12" color="#0a2540"
             material="shader: flat;" explode-button="target: #f1-model">
             <a-text value="Vue eclatee" align="center" color="#00f0ff" width="1.2" position="0 0 0.01"></a-text>
-        </a-plane>
-
-        <!-- Ligne 3 : Bouton calibrage assombrissement passthrough -->
-        <a-plane id="btn-dim" class="cliquable" position="0 1.35 -0.95" width="0.48" height="0.10" color="#111"
-            material="shader: flat; opacity: 0.85; transparent: true;" dim-cycle="target: #dim-sphere">
-            <a-text value="Fond sombre : 50%" align="center" color="#ffffff" width="1.0" position="0 0 0.01"></a-text>
         </a-plane>
 
         <!-- Contrôleurs Meta Quest 3 -->

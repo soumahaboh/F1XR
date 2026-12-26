@@ -123,35 +123,3 @@ AFRAME.registerComponent('glass-panel', {
         ctx.fillText('Circuit sec — 22 C — Asphalte standard', 72, 984);
     }
 });
-
-// Bouton de calibrage pour assombrir le passthrough en direct
-AFRAME.registerComponent('dim-cycle', {
-    schema: {
-        target: { type: 'selector' }
-    },
-
-    init: function () {
-        // Plafonné à 1.0 (100% = noir opaque, maximum possible en WebGL)
-        this.levels = [0.0, 0.50, 0.70, 0.85, 0.90, 0.95, 1.0];
-        this.index = 3; // démarre sur 0.85 (85%)
-
-        this.applyLevel();
-
-        this.el.addEventListener('click', () => {
-            this.index = (this.index + 1) % this.levels.length;
-            this.applyLevel();
-        });
-    },
-
-    applyLevel: function () {
-        const opacity = this.levels[this.index];
-        if (this.data.target) {
-            this.data.target.setAttribute('material', 'opacity', opacity);
-            this.data.target.setAttribute('visible', opacity > 0);
-        }
-        const textEl = this.el.querySelector('a-text');
-        if (textEl) {
-            textEl.setAttribute('value', `Fond sombre : ${Math.round(opacity * 100)}%`);
-        }
-    }
-});
