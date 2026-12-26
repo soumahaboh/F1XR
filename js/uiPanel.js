@@ -131,8 +131,9 @@ AFRAME.registerComponent('dim-cycle', {
     },
 
     init: function () {
-        this.levels = [0.0, 0.30, 0.50, 0.70, 0.85];
-        this.index = 2; // démarre sur 0.50 (50%)
+        // Plafonné à 1.0 (100% = noir opaque, maximum possible en WebGL)
+        this.levels = [0.0, 0.50, 0.70, 0.85, 0.90, 0.95, 1.0];
+        this.index = 3; // démarre sur 0.85 (85%)
 
         this.applyLevel();
 
