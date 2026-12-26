@@ -1,4 +1,4 @@
-// js/inspect.js — Isoler une pièce cliquée de la F1, afficher sa fiche et gérer le bouton Retour
+// js/inspect.js — Isoler une pièce cliquée (taille normalisée + Grip fonctionnel + Retour)
 
 function drawRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -39,7 +39,6 @@ function createPartInfoPanel(sceneEl) {
         const H = canvas.height;
         ctx.clearRect(0, 0, W, H);
 
-        // Fond translucide bords arrondis (style Cosmic XR)
         drawRoundRect(ctx, 20, 20, W - 40, H - 40, 44);
         ctx.fillStyle = 'rgba(6, 8, 12, 0.48)';
         ctx.fill();
@@ -49,18 +48,15 @@ function createPartInfoPanel(sceneEl) {
 
         const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-        // Etiquette
         ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
         ctx.font = `600 24px ${font}`;
-        ctx.fillText('PIECE ISOLÉE', 68, 96);
+        ctx.fillText('PIECE ISOLEE', 68, 96);
 
-        // Nom de la pièce
         ctx.fillStyle = '#ffffff';
         ctx.font = `bold 54px ${font}`;
         const cleanName = (partName || 'Composant F1').replace(/[_-]/g, ' ');
         ctx.fillText(cleanName.slice(0, 22), 68, 174);
 
-        // Ligne de séparation
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -68,7 +64,6 @@ function createPartInfoPanel(sceneEl) {
         ctx.lineTo(W - 68, 222);
         ctx.stroke();
 
-        // Description (prête pour l'intégration IA ou tes fiches)
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.font = `30px ${font}`;
         ctx.fillText('Maintiens GRIP sur la piece pour la', 68, 290);
@@ -89,6 +84,15 @@ function createPartInfoPanel(sceneEl) {
     return { el: panel, update };
 }
 
+function refreshAllRaycasters() {
+    ['hand-right', 'hand-left'].forEach((id) => {
+        const hand = document.getElementById(id);
+        if (hand && hand.components && hand.components.raycaster) {
+            hand.components.raycaster.refreshObjects();
+        }
+    });
+}
+
 export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debugText }) {
     if (!sceneEl || !f1Root || !f1Model) return;
 
@@ -100,12 +104,23 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
     inspectRoot.classList.add('cliquable');
     sceneEl.appendChild(inspectRoot);
 
+    // Zone de saisie invisible (garantit un Grip ultra-fiable sur n'importe quelle pièce)
+    const hitBox = document.createElement('a-box');
+    hitBox.setAttribute('width', '0.46');
+    hitBox.setAttribute('height', '0.46');
+    hitBox.setAttribute('depth', '0.46');
+    hitBox.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
+    hitBox.classList.add('cliquable');
+    inspectRoot.appendChild(hitBox);
+
     const partPanel = createPartInfoPanel(sceneEl);
     let isInspecting = false;
+    let currentPivot = null;
 
     function clearInspected() {
-        while (inspectRoot.object3D.children.length > 0) {
-            inspectRoot.object3D.remove(inspectRoot.object3D.children[0]);
+        if (currentPivot) {
+            inspectRoot.object3D.remove(currentPivot);
+            currentPivot = null;
         }
     }
 
@@ -120,37 +135,49 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         f1Root.setAttribute('visible', 'true');
         if (infoPanel) infoPanel.setAttribute('visible', 'true');
         if (debugText) debugText.setAttribute('value', 'Vue F1 complete');
+
+        refreshAllRaycasters();
     }
 
-    function enterInspect(mesh, hitPoint) {
+    function enterInspect(mesh) {
         if (!mesh) return;
         isInspecting = true;
 
         clearInspected();
 
-        // Clone de la pièce cliquée
-        const clone = mesh.clone(true);
+        // Clone uniquement la pièce cliquée sans hériter de la rotation/échelle du parent
+        const clone = mesh.clone(false);
         clone.position.set(0, 0, 0);
         clone.rotation.set(0, 0, 0);
         clone.scale.set(1, 1, 1);
 
-        // Recentrer et normaliser la taille à ~0.42 m devant toi
-        const box = new THREE.Box3().setFromObject(clone);
-        const center = new THREE.Vector3();
-        const size = new THREE.Vector3();
-        box.getCenter(center);
-        box.getSize(size);
+        // Calcule la vraie taille depuis la géométrie brute
+        let center = new THREE.Vector3();
+        let size = new THREE.Vector3(1, 1, 1);
+
+        if (clone.geometry) {
+            clone.geometry.computeBoundingBox();
+            const bbox = clone.geometry.boundingBox;
+            if (bbox) {
+                bbox.getCenter(center);
+                bbox.getSize(size);
+            }
+        } else {
+            const box = new THREE.Box3().setFromObject(clone);
+            box.getCenter(center);
+            box.getSize(size);
+        }
 
         clone.position.sub(center);
 
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 0.42 / maxDim;
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const scale = maxDim > 0.0001 ? 0.42 / maxDim : 1;
 
-        const pivot = new THREE.Group();
-        pivot.add(clone);
-        pivot.scale.setScalar(scale);
+        currentPivot = new THREE.Group();
+        currentPivot.add(clone);
+        currentPivot.scale.setScalar(scale);
 
-        inspectRoot.object3D.add(pivot);
+        inspectRoot.object3D.add(currentPivot);
         inspectRoot.setAttribute('position', '0 1.0 -0.85');
         inspectRoot.setAttribute('rotation', '0 0 0');
         inspectRoot.setAttribute('visible', 'true');
@@ -165,24 +192,24 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         partPanel.el.setAttribute('visible', 'true');
 
         if (debugText) debugText.setAttribute('value', `INSPECTION : ${partName}`);
+
+        // Indispensable pour que les lasers détectent la nouvelle pièce immédiatement
+        refreshAllRaycasters();
     }
 
-    // Clic laser sur une pièce de la F1
     f1Model.addEventListener('click', (evt) => {
         if (isInspecting) return;
 
         const intersection = evt.detail && evt.detail.intersection;
         if (!intersection || !intersection.object) return;
 
-        enterInspect(intersection.object, intersection.point);
+        enterInspect(intersection.object);
     });
 
-    // Bouton Retour du dock
     if (btnBack) {
         btnBack.addEventListener('click', exitInspect);
     }
 
-    // On retourne les éléments créés pour que grip.js puisse aussi les déplacer !
     return {
         inspectRoot,
         partInfoPanel: partPanel.el,
