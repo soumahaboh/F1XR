@@ -6,7 +6,6 @@
     <title>F1 WebXR - Modulaire</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-    <!-- Script de vue éclatée automatique -->
     <script src="js/explodeView.js"></script>
 </head>
 
@@ -19,7 +18,7 @@
         <a-light type="ambient" intensity="1.2"></a-light>
         <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
 
-        <!-- Modèle F1 (class="cliquable" ajoutée pour que le laser la voie) -->
+        <!-- Modèle F1 -->
         <a-entity id="f1-root" position="0 1.25 -1.2" scale="0.15 0.15 0.15">
             <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb" auto-explode="distance: 0.5"></a-entity>
         </a-entity>
@@ -28,19 +27,12 @@
         <a-text id="debug-text" value="Pointe une piece..." position="0 1.45 -1.2" align="center" color="#00f6ff"
             width="2" side="double"></a-text>
 
-        <!-- Boutons 3D -->
+        <!-- Ligne 1 : Boutons pneus -->
         <a-plane id="btn-toggle" class="cliquable" position="0 1.65 -0.95" width="0.48" height="0.12" color="#00d2be"
             material="shader: flat;">
             <a-text id="btn-text" value="Demonter pneus" align="center" color="#000" width="1.2"
                 position="0 0 0.01"></a-text>
         </a-plane>
-
-        <!-- Nouveau bouton : Vue éclatée -->
-        <a-plane id="btn-explode" class="cliquable" position="0 1.50 -0.95" width="0.48" height="0.12" color="#0a2540"
-            material="shader: flat;" explode-button="target: #f1-model">
-            <a-text value="Vue eclatee" align="center" color="#00f0ff" width="1.2" position="0 0 0.01"></a-text>
-        </a-plane>
-
         <a-plane id="btn-minus" class="cliquable" position="-0.33 1.65 -0.95" width="0.12" height="0.12" color="#222">
             <a-text value="-" align="center" color="#fff" width="2" position="0 0 0.01"></a-text>
         </a-plane>
@@ -48,12 +40,25 @@
             <a-text value="+" align="center" color="#fff" width="2" position="0 0 0.01"></a-text>
         </a-plane>
 
+        <!-- Ligne 2 : Boutons Vue éclatée (- 0.1 / + 0.1) -->
+        <a-plane id="btn-explode" class="cliquable" position="0 1.50 -0.95" width="0.48" height="0.12" color="#0a2540"
+            material="shader: flat;" explode-button="target: #f1-model">
+            <a-text value="Vue eclatee (0.5)" align="center" color="#00f0ff" width="1.1" position="0 0 0.01"></a-text>
+        </a-plane>
+        <a-plane id="btn-explode-minus" class="cliquable" position="-0.33 1.50 -0.95" width="0.12" height="0.12"
+            color="#222" explode-step="target: #f1-model; delta: -0.1; label: #btn-explode">
+            <a-text value="-" align="center" color="#00f0ff" width="2" position="0 0 0.01"></a-text>
+        </a-plane>
+        <a-plane id="btn-explode-plus" class="cliquable" position="0.33 1.50 -0.95" width="0.12" height="0.12"
+            color="#222" explode-step="target: #f1-model; delta: 0.1; label: #btn-explode">
+            <a-text value="+" align="center" color="#00f0ff" width="2" position="0 0 0.01"></a-text>
+        </a-plane>
+
         <!-- Contrôleurs Meta Quest 3 -->
         <a-entity id="hand-right" laser-controls="hand: right" raycaster="objects: .cliquable"></a-entity>
         <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
     </a-scene>
 
-    <!-- Point d'entrée JavaScript modulaire -->
     <script type="module" src="js/main.js"></script>
 </body>
 

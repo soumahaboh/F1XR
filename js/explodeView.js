@@ -1,8 +1,8 @@
 // js/explodeView.js
 AFRAME.registerComponent('auto-explode', {
     schema: {
-        distance: { type: 'number', default: 0.15 }, // Distance d'éclatement (en unités locales du modèle)
-        speed: { type: 'number', default: 0.08 }     // Fluidité
+        distance: { type: 'number', default: 0.5 }, // Distance de départ
+        speed: { type: 'number', default: 0.1 }     // Fluidité
     },
 
     init: function () {
@@ -22,8 +22,7 @@ AFRAME.registerComponent('auto-explode', {
 
         this.parts = [];
 
-        // 1. Parcourt toutes les pièces (meshes) et mémorise leur position LOCALE exacte
-        // On calcule aussi le centre moyen directement à partir des positions locales
+        // 1. Centre moyen en coordonnées locales
         const center = new THREE.Vector3();
         let count = 0;
 
@@ -34,17 +33,14 @@ AFRAME.registerComponent('auto-explode', {
             }
         });
 
-        if (count > 0) {
-            center.divideScalar(count);
-        }
+        if (count > 0) center.divideScalar(count);
 
-        // 2. Calcule une direction locale simple vers l'extérieur pour chaque pièce
+        // 2. Sauvegarde de la position d'origine et de la direction normalisée (unitaire)
         model.traverse((node) => {
-            if (node.isMesh) {
+            if (node.isMesh && node.parent) {
                 const originalPos = node.position.clone();
                 const dir = originalPos.clone().sub(center);
 
-                // Si la pièce est pile au centre (ou a une position 0,0,0), on utilise le centre de sa géométrie
                 if (dir.lengthSq() < 0.0001 && node.geometry) {
                     node.geometry.computeBoundingBox();
                     const geoCenter = new THREE.Vector3();
@@ -58,15 +54,26 @@ AFRAME.registerComponent('auto-explode', {
                     dir.normalize();
                 }
 
+                // Compense l'échelle du parent (corrige la roue arrière droite)
+                const parentScale = new THREE.Vector3();
+                node.parent.getWorldScale(parentScale);
+                const rootScale = new THREE.Vector3();
+                model.getWorldScale(rootScale);
+
+                let scaleFactor = 1;
+                if (parentScale.x > 0 && rootScale.x > 0) {
+                    scaleFactor = rootScale.x / parentScale.x;
+                }
+
                 this.parts.push({
                     mesh: node,
                     originalPos: originalPos,
-                    offset: dir.multiplyScalar(this.data.distance)
+                    dir: dir.multiplyScalar(scaleFactor)
                 });
             }
         });
 
-        console.log(`[auto-explode] Prêt ! ${this.parts.length} pièces indexées (mode local pur).`);
+        console.log(`[auto-explode] Prêt ! ${this.parts.length} pièces indexées.`);
     },
 
     toggle: function () {
@@ -75,28 +82,36 @@ AFRAME.registerComponent('auto-explode', {
         return this.isExploded;
     },
 
+    adjustDistance: function (delta) {
+        // Arrondit à 1 décimale pour éviter les bugs 0.30000000004 en JavaScript
+        const next = Math.max(0.1, Math.round((this.data.distance + delta) * 10) / 10);
+        this.el.setAttribute('auto-explode', 'distance', next);
+        return next;
+    },
+
     tick: function () {
         if (this.parts.length === 0) return;
 
         if (Math.abs(this.progress - this.targetProgress) < 0.001) {
-            // Verrouille proprement la position finale exacte (évite toute micro-dérive)
             this.progress = this.targetProgress;
         } else {
             this.progress += (this.targetProgress - this.progress) * this.data.speed;
         }
 
+        const factor = this.data.distance * this.progress;
+
         for (let i = 0; i < this.parts.length; i++) {
             const p = this.parts[i];
             p.mesh.position.set(
-                p.originalPos.x + p.offset.x * this.progress,
-                p.originalPos.y + p.offset.y * this.progress,
-                p.originalPos.z + p.offset.z * this.progress
+                p.originalPos.x + p.dir.x * factor,
+                p.originalPos.y + p.dir.y * factor,
+                p.originalPos.z + p.dir.z * factor
             );
         }
     }
 });
 
-// Composant pour le bouton flottant
+// Bouton principal : Vue éclatée / Assembler
 AFRAME.registerComponent('explode-button', {
     schema: {
         target: { type: 'selector' }
@@ -109,10 +124,38 @@ AFRAME.registerComponent('explode-button', {
             if (!explodeComp) return;
 
             const exploded = explodeComp.toggle();
-
             const textEl = this.el.querySelector('a-text');
             if (textEl) {
-                textEl.setAttribute('value', exploded ? 'Assembler' : 'Vue eclatee');
+                const dist = explodeComp.data.distance.toFixed(1);
+                textEl.setAttribute('value', exploded ? `Assembler (${dist})` : `Vue eclatee (${dist})`);
+            }
+        });
+    }
+});
+
+// Boutons - et + pour ajuster de 0.1 en temps réel
+AFRAME.registerComponent('explode-step', {
+    schema: {
+        target: { type: 'selector' },
+        delta: { type: 'number', default: 0.1 },
+        label: { type: 'selector' }
+    },
+
+    init: function () {
+        this.el.addEventListener('click', () => {
+            if (!this.data.target) return;
+            const explodeComp = this.data.target.components['auto-explode'];
+            if (!explodeComp) return;
+
+            const newDist = explodeComp.adjustDistance(this.data.delta);
+
+            // Met à jour le texte du bouton principal pour que tu voies le chiffre exact
+            if (this.data.label) {
+                const textEl = this.data.label.querySelector('a-text');
+                if (textEl) {
+                    const state = explodeComp.isExploded ? 'Assembler' : 'Vue eclatee';
+                    textEl.setAttribute('value', `${state} (${newDist.toFixed(1)})`);
+                }
             }
         });
     }
