@@ -1,7 +1,7 @@
 // js/explodeView.js
 AFRAME.registerComponent('auto-explode', {
     schema: {
-        distance: { type: 'number', default: 0.5 }, // Multiplicateur d'éclatement
+        distance: { type: 'number', default: 0.1 }, // Valeur optimale calibrée
         speed: { type: 'number', default: 0.1 }     // Fluidité
     },
 
@@ -61,13 +61,10 @@ AFRAME.registerComponent('auto-explode', {
             );
             worldDir.add(jitter).normalize();
 
-            // ASTUCE CLEF : on convertit un vecteur de longueur 1 dans le repère du parent
-            // en mesurant l'écart entre le point (0,0,0) et le point (worldDir) dans ce parent.
-            // -> Ça annule AUTOMATIQUEMENT les échelles bizarres (comme la roue arrière droite) !
+            // Convertit le vecteur dans le repère du parent et annule son échelle
             const invParentMatrix = new THREE.Matrix4().copy(node.parent.matrixWorld).invert();
             const localDir = worldDir.clone().transformDirection(invParentMatrix).normalize();
 
-            // Récupère l'échelle réelle du parent pour ne jamais amplifier le déplacement
             const parentScale = new THREE.Vector3();
             node.parent.getWorldScale(parentScale);
             const avgScale = (Math.abs(parentScale.x) + Math.abs(parentScale.y) + Math.abs(parentScale.z)) / 3 || 1;
@@ -86,12 +83,6 @@ AFRAME.registerComponent('auto-explode', {
         this.isExploded = !this.isExploded;
         this.targetProgress = this.isExploded ? 1 : 0;
         return this.isExploded;
-    },
-
-    adjustDistance: function (delta) {
-        const next = Math.max(0.1, Math.round((this.data.distance + delta) * 10) / 10);
-        this.el.setAttribute('auto-explode', 'distance', next);
-        return next;
     },
 
     tick: function () {
@@ -131,35 +122,7 @@ AFRAME.registerComponent('explode-button', {
             const exploded = explodeComp.toggle();
             const textEl = this.el.querySelector('a-text');
             if (textEl) {
-                const dist = explodeComp.data.distance.toFixed(1);
-                textEl.setAttribute('value', exploded ? `Assembler (${dist})` : `Vue eclatee (${dist})`);
-            }
-        });
-    }
-});
-
-// Boutons - et + pour ajuster de 0.1 en temps réel
-AFRAME.registerComponent('explode-step', {
-    schema: {
-        target: { type: 'selector' },
-        delta: { type: 'number', default: 0.1 },
-        label: { type: 'selector' }
-    },
-
-    init: function () {
-        this.el.addEventListener('click', () => {
-            if (!this.data.target) return;
-            const explodeComp = this.data.target.components['auto-explode'];
-            if (!explodeComp) return;
-
-            const newDist = explodeComp.adjustDistance(this.data.delta);
-
-            if (this.data.label) {
-                const textEl = this.data.label.querySelector('a-text');
-                if (textEl) {
-                    const state = explodeComp.isExploded ? 'Assembler' : 'Vue eclatee';
-                    textEl.setAttribute('value', `${state} (${newDist.toFixed(1)})`);
-                }
+                textEl.setAttribute('value', exploded ? 'Assembler' : 'Vue eclatee');
             }
         });
     }

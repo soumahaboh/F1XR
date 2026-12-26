@@ -20,7 +20,7 @@
 
         <!-- Modèle F1 -->
         <a-entity id="f1-root" position="0 1.25 -1.2" scale="0.15 0.15 0.15">
-            <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb" auto-explode="distance: 0.5"></a-entity>
+            <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb" auto-explode="distance: 0.1"></a-entity>
         </a-entity>
 
         <!-- Panneau de test détection laser -->
@@ -40,18 +40,10 @@
             <a-text value="+" align="center" color="#fff" width="2" position="0 0 0.01"></a-text>
         </a-plane>
 
-        <!-- Ligne 2 : Boutons Vue éclatée (- 0.1 / + 0.1) -->
+        <!-- Ligne 2 : Bouton Vue éclatée -->
         <a-plane id="btn-explode" class="cliquable" position="0 1.50 -0.95" width="0.48" height="0.12" color="#0a2540"
             material="shader: flat;" explode-button="target: #f1-model">
-            <a-text value="Vue eclatee (0.5)" align="center" color="#00f0ff" width="1.1" position="0 0 0.01"></a-text>
-        </a-plane>
-        <a-plane id="btn-explode-minus" class="cliquable" position="-0.33 1.50 -0.95" width="0.12" height="0.12"
-            color="#222" explode-step="target: #f1-model; delta: -0.1; label: #btn-explode">
-            <a-text value="-" align="center" color="#00f0ff" width="2" position="0 0 0.01"></a-text>
-        </a-plane>
-        <a-plane id="btn-explode-plus" class="cliquable" position="0.33 1.50 -0.95" width="0.12" height="0.12"
-            color="#222" explode-step="target: #f1-model; delta: 0.1; label: #btn-explode">
-            <a-text value="+" align="center" color="#00f0ff" width="2" position="0 0 0.01"></a-text>
+            <a-text value="Vue eclatee" align="center" color="#00f0ff" width="1.2" position="0 0 0.01"></a-text>
         </a-plane>
 
         <!-- Contrôleurs Meta Quest 3 -->
