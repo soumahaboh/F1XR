@@ -1,4 +1,4 @@
-// js/inspect.js — Isoler une pièce cliquée (taille normalisée + Grip fonctionnel + Retour)
+// js/inspect.js — Isoler une pièce cliquée (taille normalisée + rotation douce + Grip + Retour)
 
 function drawRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -96,11 +96,12 @@ function refreshAllRaycasters() {
 export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debugText }) {
     if (!sceneEl || !f1Root || !f1Model) return;
 
-    // Conteneur pour la pièce isolée devant l'utilisateur
+    // Conteneur pour la pièce isolée devant l'utilisateur (avec rotation douce)
     const inspectRoot = document.createElement('a-entity');
     inspectRoot.setAttribute('id', 'inspect-root');
     inspectRoot.setAttribute('position', '0 1.0 -0.85');
     inspectRoot.setAttribute('visible', 'false');
+    inspectRoot.setAttribute('auto-rotate', 'speed: 14');
     inspectRoot.classList.add('cliquable');
     sceneEl.appendChild(inspectRoot);
 
