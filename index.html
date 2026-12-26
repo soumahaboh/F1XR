@@ -24,6 +24,56 @@
             <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb" auto-explode="distance: 0.1"></a-entity>
         </a-entity>
 
+        <!-- Panneau d'informations global (à droite de la F1) -->
+        <a-entity id="info-panel" position="0.78 1.05 -1.0" rotation="0 -18 0">
+            <!-- Fond principal -->
+            <a-plane width="0.68" height="0.78" color="#081421"
+                material="shader: flat; opacity: 0.90; transparent: true;"></a-plane>
+            <!-- Fine barre cyan en haut -->
+            <a-plane width="0.68" height="0.012" color="#00f0ff" position="0 0.384 0.002"
+                material="shader: flat;"></a-plane>
+
+            <!-- Titre -->
+            <a-text value="FORMULE 1 - FICHE TECHNIQUE" position="-0.30 0.32 0.01" color="#00f0ff" width="1.15"
+                align="left"></a-text>
+
+            <!-- 1. Description brève -->
+            <a-text value="DESCRIPTION" position="-0.30 0.24 0.01" color="#00d2be" width="0.75" align="left"></a-text>
+            <a-text value="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt."
+                position="-0.30 0.17 0.01" color="#ffffff" width="0.60" wrap-count="42" align="left"></a-text>
+
+            <!-- 2. Technologie du moteur -->
+            <a-text value="TECHNOLOGIE MOTEUR" position="-0.30 0.07 0.01" color="#00d2be" width="0.75"
+                align="left"></a-text>
+            <a-text value="Lorem ipsum dolor sit amet, V6 hybride lorem." position="-0.30 0.02 0.01" color="#ffffff"
+                width="0.60" wrap-count="42" align="left"></a-text>
+
+            <!-- 3. Inventeur / Créateur -->
+            <a-text value="INVENTEUR" position="-0.30 -0.05 0.01" color="#00d2be" width="0.75" align="left"></a-text>
+            <a-text value="Lorem ipsum dolor" position="-0.30 -0.10 0.01" color="#ffffff" width="0.60"
+                align="left"></a-text>
+
+            <!-- 4. Année de première sortie -->
+            <a-text value="PREMIERE SORTIE" position="0.03 -0.05 0.01" color="#00d2be" width="0.75"
+                align="left"></a-text>
+            <a-text value="19XX - Lorem" position="0.03 -0.10 0.01" color="#ffffff" width="0.60" align="left"></a-text>
+
+            <!-- 5. Prix minimum -->
+            <a-text value="PRIX MINIMUM" position="-0.30 -0.18 0.01" color="#00d2be" width="0.75" align="left"></a-text>
+            <a-text value="XX 000 000 $" position="-0.30 -0.23 0.01" color="#ffffff" width="0.60" align="left"></a-text>
+
+            <!-- 6. Vitesse maximale -->
+            <a-text value="VITESSE MAXIMALE" position="0.03 -0.18 0.01" color="#00d2be" width="0.75"
+                align="left"></a-text>
+            <a-text value="XXX km/h" position="0.03 -0.23 0.01" color="#ffffff" width="0.60" align="left"></a-text>
+
+            <!-- 7. Conditions de test -->
+            <a-text value="CONDITIONS DE TEST" position="-0.30 -0.30 0.01" color="#00d2be" width="0.75"
+                align="left"></a-text>
+            <a-text value="Lorem ipsum dolor sit amet, circuit sec, temperature XX C." position="-0.30 -0.35 0.01"
+                color="#ffffff" width="0.60" wrap-count="42" align="left"></a-text>
+        </a-entity>
+
         <!-- Panneau de test détection laser -->
         <a-text id="debug-text" value="Pointe une piece..." position="0 1.45 -1.2" align="center" color="#00f6ff"
             width="2" side="double"></a-text>
