@@ -123,3 +123,34 @@ AFRAME.registerComponent('glass-panel', {
         ctx.fillText('Circuit sec — 22 C — Asphalte standard', 72, 984);
     }
 });
+
+// Bouton de calibrage pour assombrir le passthrough en direct
+AFRAME.registerComponent('dim-cycle', {
+    schema: {
+        target: { type: 'selector' }
+    },
+
+    init: function () {
+        this.levels = [0.0, 0.30, 0.50, 0.70, 0.85];
+        this.index = 2; // démarre sur 0.50 (50%)
+
+        this.applyLevel();
+
+        this.el.addEventListener('click', () => {
+            this.index = (this.index + 1) % this.levels.length;
+            this.applyLevel();
+        });
+    },
+
+    applyLevel: function () {
+        const opacity = this.levels[this.index];
+        if (this.data.target) {
+            this.data.target.setAttribute('material', 'opacity', opacity);
+            this.data.target.setAttribute('visible', opacity > 0);
+        }
+        const textEl = this.el.querySelector('a-text');
+        if (textEl) {
+            textEl.setAttribute('value', `Fond sombre : ${Math.round(opacity * 100)}%`);
+        }
+    }
+});
