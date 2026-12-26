@@ -1,13 +1,13 @@
 // js/explodeView.js
 AFRAME.registerComponent('auto-explode', {
     schema: {
-        distance: { type: 'number', default: 0.8 }, // Force de l'explosion (en mètres)
-        speed: { type: 'number', default: 0.08 }    // Vitesse / fluidité de l'animation
+        distance: { type: 'number', default: 0.15 }, // Distance d'éclatement (en unités locales du modèle)
+        speed: { type: 'number', default: 0.08 }     // Fluidité
     },
 
     init: function () {
         this.isExploded = false;
-        this.progress = 0;        // 0 = assemblée, 1 = éclatée
+        this.progress = 0;
         this.targetProgress = 0;
         this.parts = [];
 
@@ -20,47 +20,53 @@ AFRAME.registerComponent('auto-explode', {
         const model = this.el.getObject3D('mesh');
         if (!model) return;
 
-        // 1. Calcule le centre global de la voiture au chargement
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const worldCenter = new THREE.Vector3();
-        box.getCenter(worldCenter);
-
         this.parts = [];
 
-        // 2. Parcourt toutes les pièces (meshes) du modèle
+        // 1. Parcourt toutes les pièces (meshes) et mémorise leur position LOCALE exacte
+        // On calcule aussi le centre moyen directement à partir des positions locales
+        const center = new THREE.Vector3();
+        let count = 0;
+
         model.traverse((node) => {
-            if (node.isMesh && node.parent) {
+            if (node.isMesh) {
+                center.add(node.position);
+                count++;
+            }
+        });
+
+        if (count > 0) {
+            center.divideScalar(count);
+        }
+
+        // 2. Calcule une direction locale simple vers l'extérieur pour chaque pièce
+        model.traverse((node) => {
+            if (node.isMesh) {
                 const originalPos = node.position.clone();
+                const dir = originalPos.clone().sub(center);
 
-                // Centre réel de cette pièce
-                const partBox = new THREE.Box3().setFromObject(node);
-                const partWorldCenter = new THREE.Vector3();
-                partBox.getCenter(partWorldCenter);
-
-                // Direction vers l'extérieur (du centre de la voiture vers la pièce)
-                const worldDir = partWorldCenter.sub(worldCenter);
-                if (worldDir.lengthSq() === 0) {
-                    worldDir.set(0, 1, 0);
-                } else {
-                    worldDir.normalize();
+                // Si la pièce est pile au centre (ou a une position 0,0,0), on utilise le centre de sa géométrie
+                if (dir.lengthSq() < 0.0001 && node.geometry) {
+                    node.geometry.computeBoundingBox();
+                    const geoCenter = new THREE.Vector3();
+                    node.geometry.boundingBox.getCenter(geoCenter);
+                    dir.copy(geoCenter).sub(center);
                 }
 
-                // Convertit le vecteur dans le repère LOCAL du parent de la pièce
-                // -> Ainsi, même après avoir saisi/déplacé/tourné la F1 sur la table, elle éclate sur place !
-                const targetWorldPos = partWorldCenter.add(worldDir.multiplyScalar(this.data.distance));
-                const localTarget = node.parent.worldToLocal(targetWorldPos.clone());
-                const localOffset = localTarget.sub(originalPos);
+                if (dir.lengthSq() < 0.0001) {
+                    dir.set(0, 1, 0);
+                } else {
+                    dir.normalize();
+                }
 
                 this.parts.push({
                     mesh: node,
                     originalPos: originalPos,
-                    offset: localOffset
+                    offset: dir.multiplyScalar(this.data.distance)
                 });
             }
         });
 
-        console.log(`[auto-explode] Prêt ! ${this.parts.length} pièces indexées.`);
+        console.log(`[auto-explode] Prêt ! ${this.parts.length} pièces indexées (mode local pur).`);
     },
 
     toggle: function () {
@@ -72,9 +78,12 @@ AFRAME.registerComponent('auto-explode', {
     tick: function () {
         if (this.parts.length === 0) return;
 
-        if (Math.abs(this.progress - this.targetProgress) < 0.001) return;
-
-        this.progress += (this.targetProgress - this.progress) * this.data.speed;
+        if (Math.abs(this.progress - this.targetProgress) < 0.001) {
+            // Verrouille proprement la position finale exacte (évite toute micro-dérive)
+            this.progress = this.targetProgress;
+        } else {
+            this.progress += (this.targetProgress - this.progress) * this.data.speed;
+        }
 
         for (let i = 0; i < this.parts.length; i++) {
             const p = this.parts[i];
