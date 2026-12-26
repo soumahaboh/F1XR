@@ -6,6 +6,8 @@
     <title>F1 WebXR - Modulaire</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <!-- Script de vue éclatée automatique -->
+    <script src="js/explodeView.js"></script>
 </head>
 
 <body>
@@ -19,7 +21,7 @@
 
         <!-- Modèle F1 (class="cliquable" ajoutée pour que le laser la voie) -->
         <a-entity id="f1-root" position="0 1.25 -1.2" scale="0.15 0.15 0.15">
-            <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb"></a-entity>
+            <a-entity id="f1-model" class="cliquable" gltf-model="f1.glb" auto-explode="distance: 0.8"></a-entity>
         </a-entity>
 
         <!-- Panneau de test détection laser -->
@@ -31,6 +33,12 @@
             material="shader: flat;">
             <a-text id="btn-text" value="Demonter pneus" align="center" color="#000" width="1.2"
                 position="0 0 0.01"></a-text>
+        </a-plane>
+
+        <!-- Nouveau bouton : Vue éclatée -->
+        <a-plane id="btn-explode" class="cliquable" position="0 1.50 -0.95" width="0.48" height="0.12" color="#0a2540"
+            material="shader: flat;" explode-button="target: #f1-model">
+            <a-text value="Vue eclatee" align="center" color="#00f0ff" width="1.2" position="0 0 0.01"></a-text>
         </a-plane>
 
         <a-plane id="btn-minus" class="cliquable" position="-0.33 1.65 -0.95" width="0.12" height="0.12" color="#222">
