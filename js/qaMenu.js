@@ -46,45 +46,218 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1280, canvasH = 760, plan
 
     btn.setAttribute('width', worldW);
     btn.setAttribute('height', worldH);
-    btn.setAttribute('position', `${worldX} ${worldY} 0.008`); btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;'); btn.classList.add('cliquable'); btn.addEventListener('click', onClick); parent.appendChild(btn); return btn;
-} export function initQaMenu({ sceneEl }) {
-    if (!sceneEl) return null; const CANVAS_W = 1280; const CANVAS_H = 760; const PLANE_W = 1.75; const PLANE_H = 1.04; const menuEntity = document.createElement('a-entity'); menuEntity.setAttribute('id', 'qa-menu'); menuEntity.setAttribute('position', '0 1.25 -1.65'); sceneEl.appendChild(menuEntity); const canvas = document.createElement('canvas'); canvas.width = CANVAS_W; canvas.height = CANVAS_H; const ctx = canvas.getContext('2d'); const texture = new THREE.CanvasTexture(canvas); texture.anisotropy = 8; const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H); const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }); menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));  // Cadre réponse HUD cyan centré devant les yeux const answerModal = initQaAnswerModal({ sceneEl });  // Pop-up horizontal Q&A (s'ouvre devant le menu au clic sur "Explore Q&A") const qaPopup = initQaPopup({ sceneEl, onSeeAnswer: ({ card }) => { if (answerModal) answerModal.open(card); } });  // État du menu let activeTab = 'home'; // 'home' \vert{} 'qa' \vert{} 'models' \vert{} 'exploded'  const buttons = [ { id: 'qa', label: 'Explore Q&A' }, { id: 'models', label: 'Explore 3D Models' }, { id: 'exploded', label: 'Exploded View' }, { id: 'home', label: 'Home' } ];  const btnX = 56; const btnW = 360; const btnH = 74; const startY = 205; const gap = 24;  function refreshRaycasters() { ['hand-right', 'hand-left'].forEach((id) => { const h = document.getElementById(id); if (h && h.components && h.components.raycaster) { h.components.raycaster.refreshObjects(); } }); }  function render() { const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif'; ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);  // 1. Fond sombre semi-transparent + lueur cyan ctx.fillStyle = 'rgba(8, 15, 22, 0.78)'; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);  const glow = ctx.createRadialGradient(CANVAS_W * 0.65, CANVAS_H * 0.45, 40, CANVAS_W * 0.65, CANVAS_H * 0.45, CANVAS_W * 0.55); glow.addColorStop(0, 'rgba(34, 211, 238, 0.14)'); glow.addColorStop(1, 'rgba(0, 0, 0, 0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);  // 2. Cadre extérieur fin cyan ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);  // 3. Titre en haut à gauche ctx.fillStyle = '#38bdf8'; ctx.font = `900 54px ${font}`;
-    ctx.textAlign = 'left';
-    ctx.fillText('FORMULA 1', 56, 108);
+    btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
+    btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
+    btn.classList.add('cliquable');
+    btn.addEventListener('click', onClick);
+    parent.appendChild(btn);
+    return btn;
+}
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.font = `600 20px ${font}`; ctx.fillText('INTERACTIVE ARCHIVE', 58, 140);  // 4. Colonne de boutons à gauche buttons.forEach((b, i) => { const y = startY + i * (btnH + gap); const isActive = activeTab === b.id;  drawChamferedRect(ctx, btnX, y, btnW, btnH, 12); ctx.fillStyle = isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)'; ctx.fill(); ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = isActive ? 3 : 2; ctx.stroke();  ctx.fillStyle = '#ffffff'; ctx.font = `700 24px ${font}`;
-    ctx.textAlign = 'left';
-    ctx.fillText(b.label.toUpperCase(), btnX + 26, y + 46);
+export function initQaMenu({ sceneEl }) {
+    if (!sceneEl) return null;
 
-    ctx.beginPath();
-    ctx.arc(btnX + btnW - 34, y + btnH / 2, 11, 0, Math.PI * 2);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    if (isActive) {
-        ctx.beginPath();
-        ctx.arc(btnX + btnW - 34, y + btnH / 2, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fill();
+    const CANVAS_W = 1280;
+    const CANVAS_H = 760;
+    const PLANE_W = 1.75;
+    const PLANE_H = 1.04;
+
+    const menuEntity = document.createElement('a-entity');
+    menuEntity.setAttribute('id', 'qa-menu');
+    menuEntity.setAttribute('position', '0 1.25 -1.65');
+    sceneEl.appendChild(menuEntity);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+    const ctx = canvas.getContext('2d');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 8;
+
+    const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H);
+    const mat = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false
+    });
+    menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+
+    // Cadre réponse HUD cyan centré devant les yeux
+    const answerModal = initQaAnswerModal({ sceneEl });
+
+    // Pop-up horizontal Q&A (s'ouvre devant le menu au clic sur "Explore Q&A")
+    const qaPopup = initQaPopup({
+        sceneEl,
+        onSeeAnswer: ({ card }) => {
+            if (answerModal) answerModal.open(card);
+        }
+    });
+
+    // État du menu
+    let activeTab = 'home'; // 'home' | 'qa' | 'models' | 'exploded'
+
+    const buttons = [
+        { id: 'qa', label: 'Explore Q&A' },
+        { id: 'models', label: 'Explore 3D Models' },
+        { id: 'exploded', label: 'Exploded View' },
+        { id: 'home', label: 'Home' }
+    ];
+
+    const btnX = 56;
+    const btnW = 360;
+    const btnH = 74;
+    const startY = 205;
+    const gap = 24;
+
+    function refreshRaycasters() {
+        ['hand-right', 'hand-left'].forEach((id) => {
+            const h = document.getElementById(id);
+            if (h && h.components && h.components.raycaster) {
+                h.components.raycaster.refreshObjects();
+            }
+        });
     }
-});
 
-// 5. Zone de contenu à droite selon l'onglet actif
-const rightX = 500;
-const rightW = CANVAS_W - rightX - 64;
-const centerX = rightX + rightW / 2;
+    function render() {
+        const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-ctx.textAlign = 'center';
+        // 1. Fond sombre semi-transparent + lueur cyan
+        ctx.fillStyle = 'rgba(8, 15, 22, 0.78)';
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-if (activeTab === 'models') {
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = `900 46px ${font}`; ctx.fillText('3D MODELS', centerX, 270); ctx.fillStyle = 'rgba(226, 232, 240, 0.88)'; ctx.font = `400 26px ${font}`;
-    wrapText(ctx, 'More interactive 3D models coming soon (DNA, Jet Engine, Solar System).', centerX, 345, rightW - 40, 40);
-} else if (activeTab === 'exploded') {
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = `900 46px ${font}`; ctx.fillText('EXPLODED VIEW', centerX, 270); ctx.fillStyle = 'rgba(226, 232, 240, 0.88)'; ctx.font = `400 26px ${font}`;
-    wrapText(ctx, 'Exploded view toggle will be connected here.', centerX, 345, rightW - 40, 40);
-} else {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.font = `700
+        const glow = ctx.createRadialGradient(CANVAS_W * 0.65, CANVAS_H * 0.45, 40, CANVAS_W * 0.65, CANVAS_H * 0.45, CANVAS_W * 0.55);
+        glow.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        // 2. Cadre extérieur fin cyan
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
+
+        // 3. Titre en haut à gauche
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `900 54px ${font}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('FORMULA 1', 56, 108);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.font = `600 20px ${font}`;
+        ctx.fillText('INTERACTIVE ARCHIVE', 58, 140);
+
+        // 4. Colonne de boutons à gauche
+        buttons.forEach((b, i) => {
+            const y = startY + i * (btnH + gap);
+            const isActive = activeTab === b.id;
+
+            drawChamferedRect(ctx, btnX, y, btnW, btnH, 12);
+            ctx.fillStyle = isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
+            ctx.fill();
+            ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)';
+            ctx.lineWidth = isActive ? 3 : 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 24px ${font}`;
+            ctx.textAlign = 'left';
+            ctx.fillText(b.label.toUpperCase(), btnX + 26, y + 46);
+
+            ctx.beginPath();
+            ctx.arc(btnX + btnW - 34, y + btnH / 2, 11, 0, Math.PI * 2);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            if (isActive) {
+                ctx.beginPath();
+                ctx.arc(btnX + btnW - 34, y + btnH / 2, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+            }
+        });
+
+        // 5. Zone de contenu à droite selon l'onglet actif
+        const rightX = 500;
+        const rightW = CANVAS_W - rightX - 64;
+        const centerX = rightX + rightW / 2;
+
+        ctx.textAlign = 'center';
+
+        if (activeTab === 'models') {
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = `900 46px ${font}`;
+            ctx.fillText('3D MODELS', centerX, 270);
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.font = `400 26px ${font}`;
+            wrapText(ctx, 'More interactive 3D models coming soon (DNA, Jet Engine, Solar System).', centerX, 345, rightW - 40, 40);
+        } else if (activeTab === 'exploded') {
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = `900 46px ${font}`;
+            ctx.fillText('EXPLODED VIEW', centerX, 270);
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.font = `400 26px ${font}`;
+            wrapText(ctx, 'Exploded view toggle will be connected here.', centerX, 345, rightW - 40, 40);
+        } else {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.font = `700 32px ${font}`;
+            ctx.fillText('WELCOME TO', centerX, 245);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = `900 58px ${font}`;
+            ctx.fillText('FORMULA 1', centerX, 308);
+
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+            ctx.font = `400 26px ${font}`;
+            wrapText(
+                ctx,
+                'Select "Explore Q&A" on the left to open the interactive cards deck.',
+                centerX,
+                388,
+                rightW - 40,
+                40
+            );
+        }
+
+        // 6. Bouton bas gauche : ← QUIT
+        const quitX = 56;
+        const quitY = CANVAS_H - 108;
+        const quitW = 210;
+        const quitH = 60;
+        drawChamferedRect(ctx, quitX, quitY, quitW, quitH, 10);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 22px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('<-  QUIT', quitX + quitW / 2, quitY + 38);
+
+        texture.needsUpdate = true;
+        refreshRaycasters();
+    }
+
+    // Zones cliquables pour les 4 boutons à gauche
+    buttons.forEach((b, i) => {
+        const y = startY + i * (btnH + gap);
+        createHitZone(menuEntity, {
+            x: btnX, y, w: btnW, h: btnH,
+            onClick: () => {
+                activeTab = b.id;
+                if (b.id === 'qa') {
+                    if (qaPopup) qaPopup.open();
+                } else {
+                    if (qaPopup) qaPopup.close();
+                    if (answerModal) answerModal.close();
+                }
+                render();
+            }
+        });
+    });
+
+    render();
+    return menuEntity;
+}
