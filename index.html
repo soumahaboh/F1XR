@@ -32,22 +32,15 @@
         <!-- Panneau d'informations style Cosmic XR -->
         <a-entity id="info-panel" position="0.78 1.02 -1.0" rotation="0 -18 0" glass-panel></a-entity>
 
-        <!-- Dock flottant en bas (style Cosmic XR) -->
-        <a-entity id="main-dock" position="0 0.50 -0.88" rotation="-22 0 0">
-            <!-- Fond pilule du dock -->
+        <!-- Ancien dock masqué (évite tout plantage des autres scripts) -->
+        <a-entity id="main-dock" visible="false" position="0 0.50 -0.88" rotation="-22 0 0">
             <a-entity dock-bg position="0 0 -0.005"></a-entity>
-
-            <!-- 5 boutons principaux -->
-            <a-entity id="btn-explode" class="cliquable" position="-0.48 0 0"
-                dock-button="label: Vue eclatee; highlight: true" explode-button="target: #f1-model"></a-entity>
-
-            <a-entity id="btn-info" class="cliquable" position="-0.24 0 0" dock-button="label: Infos"></a-entity>
-
-            <a-entity id="btn-back" class="cliquable" position="0 0 0" dock-button="label: Retour"></a-entity>
-
-            <a-entity id="btn-menu" class="cliquable" position="0.24 0 0" dock-button="label: Menu"></a-entity>
-
-            <a-entity id="btn-quit" class="cliquable" position="0.48 0 0" dock-button="label: Quitter"></a-entity>
+            <a-entity id="btn-explode" position="-0.48 0 0" dock-button="label: Vue eclatee; highlight: true"
+                explode-button="target: #f1-model"></a-entity>
+            <a-entity id="btn-info" position="-0.24 0 0" dock-button="label: Infos"></a-entity>
+            <a-entity id="btn-back" position="0 0 0" dock-button="label: Retour"></a-entity>
+            <a-entity id="btn-menu" position="0.24 0 0" dock-button="label: Menu"></a-entity>
+            <a-entity id="btn-quit" position="0.48 0 0" dock-button="label: Quitter"></a-entity>
         </a-entity>
 
         <!-- Contrôleurs Meta Quest 3 -->

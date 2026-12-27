@@ -1,4 +1,4 @@
-// js/qaMenu.js — Interface Q&A style sci-fi / Void Runner (visuel seul, sans actions)
+// js/qaMenu.js — Interface Q&A style sci-fi / Void Runner (nouvelle organisation des boutons)
 
 function drawChamferedRect(ctx, x, y, w, h, cut = 14) {
     ctx.beginPath();
@@ -58,19 +58,24 @@ function renderMenuCanvas(canvas) {
     ctx.fillStyle = '#38bdf8';
     ctx.font = `900 54px ${font}`;
     ctx.textAlign = 'left';
-    ctx.fillText('FORMULE 1', 56, 108);
+    ctx.fillText('FORMULA 1', 56, 108);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.font = `600 20px ${font}`;
-    ctx.fillText('ARCHIVE INTERACTIVE', 58, 140);
+    ctx.fillText('INTERACTIVE ARCHIVE', 58, 140);
 
     // 4. Colonne de boutons biseautés à gauche
-    const buttons = ['HISTOIRE', 'MOTEUR', 'AERODYNAMIQUE', 'PNEUS', 'SECURITE'];
+    const buttons = [
+        'Explore Q&A',
+        'Explore 3D Models',
+        'Exploded View',
+        'Home'
+    ];
     const btnX = 56;
     const btnW = 360;
     const btnH = 74;
-    const startY = 195;
-    const gap = 22;
+    const startY = 205;
+    const gap = 24;
 
     buttons.forEach((label, i) => {
         const y = startY + i * (btnH + gap);
@@ -87,7 +92,7 @@ function renderMenuCanvas(canvas) {
         ctx.fillStyle = '#ffffff';
         ctx.font = `700 24px ${font}`;
         ctx.textAlign = 'left';
-        ctx.fillText(label, btnX + 26, y + 46);
+        ctx.fillText(label.toUpperCase(), btnX + 26, y + 46);
 
         // Petit indicateur circulaire à droite
         ctx.beginPath();
@@ -110,25 +115,25 @@ function renderMenuCanvas(canvas) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.font = `700 32px ${font}`;
     ctx.textAlign = 'center';
-    ctx.fillText('BIENVENUE DANS', rightX + rightW / 2, 235);
+    ctx.fillText('WELCOME TO', rightX + rightW / 2, 235);
 
     ctx.fillStyle = '#38bdf8';
     ctx.font = `900 58px ${font}`;
-    ctx.fillText('FORMULE 1', rightX + rightW / 2, 298);
+    ctx.fillText('FORMULA 1', rightX + rightW / 2, 298);
 
     const sampleText =
-        "Quand le championnat moderne de Formule 1 a-t-il ete cree ? Selectionne une categorie a gauche pour decouvrir l'histoire, la mecanique et les secrets aerodynamiques de la monoplace.";
+        'When was the modern Formula 1 championship created? Select a category on the left to explore the history, mechanics, and aerodynamics of the car.';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
     ctx.font = `400 26px ${font}`;
     ctx.textAlign = 'center';
     wrapText(ctx, sampleText, rightX + rightW / 2, 378, rightW - 40, 40);
 
-    // 6. Bouton bas gauche : ← RETOUR
-    const backX = 56;
-    const backY = H - 108;
-    const backW = 210;
-    const backH = 60;
-    drawChamferedRect(ctx, backX, backY, backW, backH, 10);
+    // 6. Bouton bas gauche : ← QUIT
+    const quitX = 56;
+    const quitY = H - 108;
+    const quitW = 210;
+    const quitH = 60;
+    drawChamferedRect(ctx, quitX, quitY, quitW, quitH, 10);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
@@ -138,9 +143,9 @@ function renderMenuCanvas(canvas) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 22px ${font}`;
     ctx.textAlign = 'center';
-    ctx.fillText('<-  RETOUR', backX + backW / 2, backY + 38);
+    ctx.fillText('<-  QUIT', quitX + quitW / 2, quitY + 38);
 
-    // 7. Bouton bas droit : VOIR LA REPONSE →
+    // 7. Bouton bas droit : SEE ANSWER →
     const nextW = 330;
     const nextH = 74;
     const nextX = W - 64 - nextW;
@@ -155,7 +160,7 @@ function renderMenuCanvas(canvas) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `800 24px ${font}`;
     ctx.textAlign = 'center';
-    ctx.fillText('VOIR LA REPONSE  ->', nextX + nextW / 2, nextY + 46);
+    ctx.fillText('SEE ANSWER  ->', nextX + nextW / 2, nextY + 46);
 }
 
 export function initQaMenu({ sceneEl }) {
@@ -163,7 +168,6 @@ export function initQaMenu({ sceneEl }) {
 
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'qa-menu');
-    // Placé juste derrière / à droite de la F1
     menuEntity.setAttribute('position', '0 1.25 -1.65');
     sceneEl.appendChild(menuEntity);
 
