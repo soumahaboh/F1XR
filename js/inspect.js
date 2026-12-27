@@ -3,12 +3,12 @@
 // - Rotation douce + Grip fiable
 // - Callouts / lignes flottantes SANS cadre lourd autour de la pièce
 // - Titre éditorial flottant à droite + compteur de découverte
+// - Aucune boîte invisible ne bloque le raycaster quand l'inspection est fermée
 
 function createFloatingLabel(parent, { text, subtext, pos, lineTo }) {
     const group = document.createElement('a-entity');
     group.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
 
-    // Canvas transparent SANS cadre (typographie pure façon Cosmic XR)
     const canvas = document.createElement('canvas');
     canvas.width = 640;
     canvas.height = 180;
@@ -17,7 +17,6 @@ function createFloatingLabel(parent, { text, subtext, pos, lineTo }) {
 
     const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-    // Titre blanc net avec légère ombre portée pour la lisibilité
     ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
     ctx.shadowBlur = 12;
     ctx.fillStyle = '#ffffff';
@@ -25,7 +24,6 @@ function createFloatingLabel(parent, { text, subtext, pos, lineTo }) {
     ctx.textAlign = 'left';
     ctx.fillText(text, 20, 62);
 
-    // Sous-texte fin en blanc doux
     ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
     ctx.font = `26px ${font}`;
     ctx.fillText(subtext, 20, 108);
@@ -42,7 +40,6 @@ function createFloatingLabel(parent, { text, subtext, pos, lineTo }) {
     const mesh = new THREE.Mesh(geo, mat);
     group.setObject3D('mesh', mesh);
 
-    // Fine ligne blanche pointant vers la pièce (style Cosmic XR)
     if (lineTo) {
         const start = new THREE.Vector3(0, 0, 0);
         const end = new THREE.Vector3(
@@ -69,7 +66,7 @@ function createEditorialPanel(sceneEl) {
     panel.setAttribute('position', '0.68 1.02 -0.88');
     panel.setAttribute('rotation', '0 -18 0');
     panel.setAttribute('visible', 'false');
-    panel.classList.add('cliquable');
+    // PAS de .cliquable au démarrage
 
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -96,17 +93,14 @@ function createEditorialPanel(sceneEl) {
         ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
         ctx.shadowBlur = 14;
 
-        // Compteur de découverte discret en haut
         ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
         ctx.font = `600 24px ${font}`;
         ctx.fillText(`DECOUVERTE #${count}`, 40, 74);
 
-        // Grand titre éditorial blanc sans cadre (façon Cosmic XR)
         ctx.fillStyle = '#ffffff';
         ctx.font = `bold 72px ${font}`;
         ctx.fillText(title.toUpperCase().slice(0, 18), 40, 168);
 
-        // Ligne de description
         ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
         ctx.font = `30px ${font}`;
         ctx.fillText(`${category} situee dans la zone`, 40, 250);
@@ -133,7 +127,6 @@ function createEditorialPanel(sceneEl) {
 }
 
 function analyzePart(mesh, rawMaxDim) {
-    // 1. Catégorie selon la taille brute dans le fichier .glb
     let category = 'Composant principal';
     if (rawMaxDim < 0.05) {
         category = 'Micro-composant interne';
@@ -141,7 +134,6 @@ function analyzePart(mesh, rawMaxDim) {
         category = 'Sous-ensemble moyen';
     }
 
-    // 2. Matériau détecté automatiquement
     let materialLabel = 'Composite / Carbone';
     const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     if (mat) {
@@ -157,7 +149,6 @@ function analyzePart(mesh, rawMaxDim) {
         }
     }
 
-    // 3. Zone sur la voiture d'après la position mondiale du mesh
     const worldPos = new THREE.Vector3();
     mesh.getWorldPosition(worldPos);
     let zoneLabel = 'Centrale';
@@ -183,25 +174,22 @@ function refreshAllRaycasters() {
 export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debugText }) {
     if (!sceneEl || !f1Root || !f1Model) return;
 
-    // Conteneur de la pièce isolée (avec rotation douce)
     const inspectRoot = document.createElement('a-entity');
     inspectRoot.setAttribute('id', 'inspect-root');
     inspectRoot.setAttribute('position', '0 1.0 -0.85');
     inspectRoot.setAttribute('visible', 'false');
     inspectRoot.setAttribute('auto-rotate', 'speed: 14');
-    inspectRoot.classList.add('cliquable');
+    // PAS de .cliquable au démarrage
     sceneEl.appendChild(inspectRoot);
 
-    // Zone de saisie invisible pour un Grip 100% fiable
     const hitBox = document.createElement('a-box');
     hitBox.setAttribute('width', '0.52');
     hitBox.setAttribute('height', '0.52');
     hitBox.setAttribute('depth', '0.52');
     hitBox.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-    hitBox.classList.add('cliquable');
+    // PAS de .cliquable au démarrage
     inspectRoot.appendChild(hitBox);
 
-    // Conteneur pour les annotations flottantes (fixes face à l'utilisateur)
     const labelsRoot = document.createElement('a-entity');
     labelsRoot.setAttribute('id', 'inspect-labels');
     labelsRoot.setAttribute('position', '0 1.0 -0.85');
@@ -212,6 +200,13 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
     let isInspecting = false;
     let currentPivot = null;
     const discoveredParts = new Set();
+
+    function setInspectInteractive(active) {
+        [inspectRoot, hitBox, partPanel.el].forEach((el) => {
+            if (active) el.classList.add('cliquable');
+            else el.classList.remove('cliquable');
+        });
+    }
 
     function clearInspected() {
         if (currentPivot) {
@@ -228,6 +223,7 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         isInspecting = false;
 
         clearInspected();
+        setInspectInteractive(false);
         inspectRoot.setAttribute('visible', 'false');
         labelsRoot.setAttribute('visible', 'false');
         partPanel.el.setAttribute('visible', 'false');
@@ -244,13 +240,11 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         isInspecting = true;
         clearInspected();
 
-        // Clone uniquement la pièce cliquée
         const clone = mesh.clone(false);
         clone.position.set(0, 0, 0);
         clone.rotation.set(0, 0, 0);
         clone.scale.set(1, 1, 1);
 
-        // Mesure la vraie taille depuis la géométrie brute
         const center = new THREE.Vector3();
         const size = new THREE.Vector3(1, 1, 1);
 
@@ -270,7 +264,6 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         clone.position.sub(center);
 
         const rawMaxDim = Math.max(size.x, size.y, size.z);
-        // Agrandissement généreux pour les pièces minuscules (0.52 m), sinon 0.42 m
         const targetSize = rawMaxDim < 0.05 ? 0.52 : 0.42;
         const scale = rawMaxDim > 0.00001 ? targetSize / rawMaxDim : 1;
 
@@ -283,17 +276,14 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
         inspectRoot.setAttribute('rotation', '0 0 0');
         inspectRoot.setAttribute('visible', 'true');
 
-        // Masquer la F1 complète et le panneau global
         f1Root.setAttribute('visible', 'false');
         if (infoPanel) infoPanel.setAttribute('visible', 'false');
 
-        // Analyse automatique (zéro travail manuel dans Blender)
         const partId = mesh.uuid;
         discoveredParts.add(partId);
         const { category, materialLabel, zoneLabel } = analyzePart(mesh, rawMaxDim);
         const cleanName = (mesh.name || (mesh.parent && mesh.parent.name) || 'Composant').replace(/[_-]/g, ' ');
 
-        // Annotations flottantes façon Cosmic XR (lignes fines + texte pur)
         createFloatingLabel(labelsRoot, {
             text: 'Matiere',
             subtext: materialLabel,
@@ -317,7 +307,6 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
 
         labelsRoot.setAttribute('visible', 'true');
 
-        // Panneau éditorial flottant à droite
         partPanel.update({
             title: cleanName,
             count: discoveredParts.size,
@@ -326,6 +315,8 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
             zoneLabel
         });
         partPanel.el.setAttribute('visible', 'true');
+
+        setInspectInteractive(true);
 
         if (debugText) debugText.setAttribute('value', `INSPECTION #${discoveredParts.size}`);
 
