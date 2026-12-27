@@ -94,12 +94,53 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
+    // Place le modèle 3D sélectionné juste devant la caméra et ferme les fenêtres inutiles
+    function placeModelInFront(model) {
+        const root = document.getElementById('f1-root');
+        const modelEl = document.getElementById('f1-model');
+        if (!root || !modelEl) return;
+
+        // Charge le fichier .glb choisi si différent
+        if (model && model.glb) {
+            const currentSrc = modelEl.getAttribute('gltf-model');
+            if (currentSrc !== model.glb) {
+                modelEl.setAttribute('gltf-model', model.glb);
+            }
+        }
+
+        // Calcule une position propre à 1.1 m devant les yeux
+        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
+        if (cam && cam.object3D) {
+            const camPos = new window.THREE.Vector3();
+            const camDir = new window.THREE.Vector3();
+            cam.object3D.getWorldPosition(camPos);
+            cam.object3D.getWorldDirection(camDir);
+            camDir.negate();
+            camDir.y = 0;
+            camDir.normalize();
+
+            const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
+            targetPos.y = Math.max(0.6, camPos.y - 0.35); // un peu sous le niveau des yeux
+            root.object3D.position.copy(targetPos);
+        }
+
+        root.setAttribute('visible', 'true');
+        refreshRaycasters();
+    }
+
     // Pop-up galerie 3D Models (s'ouvre devant le menu au clic sur "Explore 3D Models")
     const modelsPopup = initModelsPopup({
         sceneEl,
         onSelectModel: (model) => {
             console.log('[3D MODELS] Sélectionné :', model.name, model.glb);
-            modelsPopup.close();
+
+            // 1. Ferme toutes les fenêtres inutiles
+            if (modelsPopup) modelsPopup.close();
+            if (qaPopup) qaPopup.close();
+            if (answerModal) answerModal.close();
+
+            // 2. Place et affiche le modèle 3D devant l'utilisateur
+            placeModelInFront(model);
         }
     });
 
