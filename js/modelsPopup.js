@@ -31,11 +31,11 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     const texture = new window.THREE.CanvasTexture(canvas);
     texture.anisotropy = 8;
 
-    // Panneau A-Frame placé juste devant le menu qaMenu (-1.65)
+    // Panneau A-Frame (positionné dynamiquement devant la caméra à l'ouverture)
     const panel = document.createElement('a-plane');
     panel.setAttribute('width', '1.45');
     panel.setAttribute('height', '0.77');
-    panel.setAttribute('position', '0 1.25 -1.15');
+    panel.setAttribute('position', '0 1.25 -0.95');
     panel.setAttribute('visible', 'false');
     panel.classList.add('cliquable');
     panel.setAttribute('material', {
@@ -209,9 +209,8 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
             const camDir = new window.THREE.Vector3();
             cam.object3D.getWorldPosition(camPos);
             cam.object3D.getWorldDirection(camDir);
-            // En Three.js, la caméra regarde vers -Z, donc getWorldDirection pointe vers l'arrière
             camDir.negate();
-            camDir.y = 0; // garde le panneau bien droit à hauteur des yeux
+            camDir.y = 0;
             camDir.normalize();
 
             const targetPos = camPos.clone().add(camDir.multiplyScalar(0.95));
