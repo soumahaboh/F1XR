@@ -1,4 +1,4 @@
-// js/modelsPopup.js — Galerie 3D Models style sci-fi / HUD cyan
+// js/modelsPopup.js — Étape 1 : Test d'affichage uniquement de la galerie 3D Models
 
 function drawChamferedRect(ctx, x, y, w, h, cut = 12) {
     ctx.beginPath();
@@ -67,7 +67,6 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         const img = new Image();
         img.onload = () => {
             images[m.id] = img;
-            // Ne redessine que si le popup est ouvert
             if (popupEntity.getAttribute('visible') === true || popupEntity.getAttribute('visible') === 'true') {
                 render();
             }
@@ -203,9 +202,10 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
             ctx.font = `700 16px ${font}`;
             ctx.fillText(m.status, x + cardW / 2, y + 338);
 
-            // Zone cliquable
+            // Zone cliquable (DÉSACTIVÉE pour l'étape 1)
             createHitZone(x, y, cardW, cardH, () => {
-                if (typeof onSelectModel === 'function') onSelectModel(m);
+                console.log('Clic sur la carte :', m.name);
+                // onSelectModel(m); // On réactivera ça à l'étape 2
             });
         });
 
@@ -224,7 +224,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         refreshRaycasters();
     }
 
-    // Initialisation propre : on dessine la texture mais on ne laisse aucune zone cliquable active tant que c'est fermé
+    // Initialisation propre : aucune zone cliquable active tant que c'est fermé
     render();
     clearHitZones();
     refreshRaycasters();
