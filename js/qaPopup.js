@@ -1,4 +1,4 @@
-// js/qaPopup.js — Pop-up Q&A en cartes verticales avec défilement horizontal
+// js/qaPopup.js — Pop-up Q&A en cartes verticales avec défilement horizontal fluide (420 ms)
 // Chaque carte possède son propre bouton SEE ANSWER en bas
 
 const PLACEHOLDER_CARDS = [
@@ -110,6 +110,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     const cardW = 266;
     const cardH = 420;
     const gap = 26;
+    const step = cardW + gap;
     const totalW = VISIBLE_COUNT * cardW + (VISIBLE_COUNT - 1) * gap;
     const startX = (CANVAS_W - totalW) / 2;
     const cardY = 200;
@@ -119,7 +120,13 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     const cardBtnH = 48;
     const cardBtnOffsetY = cardH - 68;
 
-    let scrollIndex = 0;
+    let targetIndex = 0;       // Index cible (entier)
+    let scrollOffset = 0;      // Position animée (décimale)
+    let animStartVal = 0;      // Position au début de l'animation
+    let animStartTime = 0;     // Timestamp du début
+    let animTimer = null;      // Timer d'animation
+    const ANIM_DURATION = 420; // Durée en ms (glissement fluide et bien visible)
+
     const maxScroll = Math.max(0, cards.length - VISIBLE_COUNT);
     const hitZones = [];
 
@@ -138,6 +145,33 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
             else el.classList.remove('cliquable');
         });
         refreshRaycasters();
+    }
+
+    function startAnimation() {
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
+        }
+
+        animStartVal = scrollOffset;
+        animStartTime = performance.now();
+
+        animTimer = setInterval(() => {
+            const elapsed = performance.now() - animStartTime;
+            const t = Math.min(1, elapsed / ANIM_DURATION);
+            // Courbe douce ease-out cubic
+            const eased = 1 - Math.pow(1 - t, 3);
+
+            scrollOffset = animStartVal + (targetIndex - animStartVal) * eased;
+            render();
+
+            if (t >= 1) {
+                scrollOffset = targetIndex;
+                render();
+                clearInterval(animTimer);
+                animTimer = null;
+            }
+        }, 16); // ~60 images/seconde, fonctionne même en WebXR/VR
     }
 
     function render() {
@@ -191,12 +225,18 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         ctx.textAlign = 'center';
         ctx.fillText('CLOSE X', closeX + closeW / 2, closeY + 32);
 
-        // 4. Cartes verticales (4 visibles côte à côte) + bouton SEE ANSWER en bas de chacune
-        for (let i = 0; i < VISIBLE_COUNT; i++) {
-            const card = cards[scrollIndex + i];
-            if (!card) continue;
+        // 4. Zone de défilement découpée (clip) pour les cartes
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(startX - 4, cardY - 6, totalW + 8, cardH + 12);
+        ctx.clip();
 
-            const x = startX + i * (cardW + gap);
+        cards.forEach((card, i) => {
+            const x = startX + (i - scrollOffset) * step;
+
+            // Ne dessine pas les cartes complètement hors de la fenêtre visible
+            if (x + cardW < startX - 20 || x > startX + totalW + 20) return;
+
             drawRoundedRect(ctx, x, cardY, cardW, cardH, 10);
             ctx.fillStyle = 'rgba(8, 15, 24, 0.88)';
             ctx.fill();
@@ -237,7 +277,9 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
             ctx.font = `700 18px ${font}`;
             ctx.textAlign = 'center';
             ctx.fillText('SEE ANSWER  ->', bx + cardBtnW / 2, by + 30);
-        }
+        });
+
+        ctx.restore();
 
         // 5. Flèches < et >
         const arrowY = cardY + cardH / 2 - 42;
@@ -245,29 +287,29 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         const arrowH = 84;
 
         drawRoundedRect(ctx, 26, arrowY, arrowW, arrowH, 10);
-        ctx.fillStyle = scrollIndex > 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
+        ctx.fillStyle = targetIndex > 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
         ctx.fill();
-        ctx.strokeStyle = scrollIndex > 0 ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+        ctx.strokeStyle = targetIndex > 0 ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = scrollIndex > 0 ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
+        ctx.fillStyle = targetIndex > 0 ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
         ctx.font = `800 38px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('<', 26 + arrowW / 2, arrowY + 55);
 
         const rightArrowX = CANVAS_W - 26 - arrowW;
         drawRoundedRect(ctx, rightArrowX, arrowY, arrowW, arrowH, 10);
-        ctx.fillStyle = scrollIndex < maxScroll ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
+        ctx.fillStyle = targetIndex < maxScroll ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
         ctx.fill();
-        ctx.strokeStyle = scrollIndex < maxScroll ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+        ctx.strokeStyle = targetIndex < maxScroll ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = scrollIndex < maxScroll ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
+        ctx.fillStyle = targetIndex < maxScroll ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
         ctx.font = `800 38px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('>', rightArrowX + arrowW / 2, arrowY + 55);
 
-        // 6. Barre de scroll horizontale
+        // 6. Barre de scroll horizontale (animée avec scrollOffset)
         const trackX = startX;
         const trackY = cardY + cardH + 54;
         const trackW = totalW;
@@ -279,7 +321,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
 
         const thumbRatio = Math.min(1, VISIBLE_COUNT / Math.max(1, cards.length));
         const thumbW = Math.max(80, trackW * thumbRatio);
-        const scrollProgress = maxScroll > 0 ? scrollIndex / maxScroll : 0;
+        const scrollProgress = maxScroll > 0 ? scrollOffset / maxScroll : 0;
         const thumbX = trackX + scrollProgress * (trackW - thumbW);
 
         drawRoundedRect(ctx, thumbX, trackY, thumbW, trackH, 6);
@@ -289,21 +331,30 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
         ctx.font = `600 20px ${font}`;
         ctx.textAlign = 'center';
-        const firstShown = scrollIndex + 1;
-        const lastShown = Math.min(cards.length, scrollIndex + VISIBLE_COUNT);
+        const firstShown = targetIndex + 1;
+        const lastShown = Math.min(cards.length, targetIndex + VISIBLE_COUNT);
         ctx.fillText(`${firstShown}–${lastShown} / ${cards.length}`, CANVAS_W / 2, trackY + 46);
 
         texture.needsUpdate = true;
     }
 
     function open() {
-        scrollIndex = 0;
+        targetIndex = 0;
+        scrollOffset = 0;
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
+        }
         popupEntity.setAttribute('visible', 'true');
         setInteractive(true);
         render();
     }
 
     function close() {
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
+        }
         popupEntity.setAttribute('visible', 'false');
         setInteractive(false);
     }
@@ -320,9 +371,9 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         x: 26, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
-            if (scrollIndex > 0) {
-                scrollIndex--;
-                render();
+            if (targetIndex > 0) {
+                targetIndex--;
+                startAnimation();
             }
         }
     }));
@@ -332,22 +383,22 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         x: CANVAS_W - 26 - 58, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
-            if (scrollIndex < maxScroll) {
-                scrollIndex++;
-                render();
+            if (targetIndex < maxScroll) {
+                targetIndex++;
+                startAnimation();
             }
         }
     }));
 
     // Hit zones : bouton SEE ANSWER en bas de chacune des 4 cartes visibles
     for (let i = 0; i < VISIBLE_COUNT; i++) {
-        const bx = startX + i * (cardW + gap) + 22;
+        const bx = startX + i * step + 22;
         const by = cardY + cardBtnOffsetY;
         hitZones.push(createHitZone(popupEntity, {
             x: bx, y: by, w: cardBtnW, h: cardBtnH,
             canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
-                const cardIndex = scrollIndex + i;
+                const cardIndex = targetIndex + i;
                 const card = cards[cardIndex];
                 if (card && typeof onSeeAnswer === 'function') {
                     onSeeAnswer({ card, index: cardIndex });
