@@ -31,13 +31,12 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     const texture = new window.THREE.CanvasTexture(canvas);
     texture.anisotropy = 8;
 
-    // Panneau A-Frame (positionné dynamiquement devant la caméra à l'ouverture)
+    // Panneau A-Frame (SANS la classe 'cliquable' tant qu'il est fermé)
     const panel = document.createElement('a-plane');
     panel.setAttribute('width', '1.45');
     panel.setAttribute('height', '0.77');
     panel.setAttribute('position', '0 1.25 -0.95');
     panel.setAttribute('visible', 'false');
-    panel.classList.add('cliquable');
     panel.setAttribute('material', {
         shader: 'flat',
         transparent: true,
@@ -219,12 +218,14 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         }
 
         render();
+        panel.classList.add('cliquable');
         panel.setAttribute('visible', 'true');
         refreshRaycasters();
     }
 
     function close() {
         isOpen = false;
+        panel.classList.remove('cliquable');
         panel.setAttribute('visible', 'false');
         refreshRaycasters();
     }
