@@ -67,7 +67,10 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         const img = new Image();
         img.onload = () => {
             images[m.id] = img;
-            render();
+            // Ne redessine que si le popup est ouvert
+            if (popupEntity.getAttribute('visible') === true || popupEntity.getAttribute('visible') === 'true') {
+                render();
+            }
         };
         img.src = m.thumb;
     });
@@ -217,9 +220,14 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
 
     function close() {
         popupEntity.setAttribute('visible', 'false');
+        clearHitZones();
         refreshRaycasters();
     }
 
+    // Initialisation propre : on dessine la texture mais on ne laisse aucune zone cliquable active tant que c'est fermé
     render();
+    clearHitZones();
+    refreshRaycasters();
+
     return { entity: popupEntity, open, close };
 }
