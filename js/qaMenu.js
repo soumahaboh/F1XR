@@ -1,5 +1,7 @@
 // js/qaMenu.js — Menu Q&A style sci-fi / Void Runner
-// Le bouton SEE ANSWER n'apparaît que lorsqu'on clique sur "Explore Q&A"
+// Ouvre le pop-up horizontal (qaPopup.js) au clic sur "Explore Q&A"
+
+import { initQaPopup } from './qaPopup.js';
 
 const SAMPLE_QA = [
     {
@@ -92,6 +94,9 @@ export function initQaMenu({ sceneEl }) {
         depthWrite: false
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+
+    // Pop-up horizontal Q&A (s'ouvre devant le menu au clic sur "Explore Q&A")
+    const qaPopup = initQaPopup({ sceneEl });
 
     // État du menu
     let activeTab = 'home'; // 'home' | 'qa' | 'models' | 'exploded'
@@ -291,6 +296,9 @@ export function initQaMenu({ sceneEl }) {
                 activeTab = b.id;
                 if (b.id === 'qa') {
                     showAnswer = false;
+                    if (qaPopup) qaPopup.open();
+                } else {
+                    if (qaPopup) qaPopup.close();
                 }
                 render();
             }
