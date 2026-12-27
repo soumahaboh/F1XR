@@ -220,6 +220,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
 
     function close() {
         popupEntity.setAttribute('visible', 'false');
+        popupEntity.setAttribute('scale', '0 0 0');
         clearHitZones();
         refreshRaycasters();
     }
