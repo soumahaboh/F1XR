@@ -1,9 +1,11 @@
+// js/modelsPopup.js — Carrousel horizontal défilable de modèles 3D
+
 export function initModelsPopup({ sceneEl, onSelectModel }) {
     const W = 1280;
-    const H = 680;
-    const PER_PAGE = 6;
+    const H = 560;
+    const VISIBLE_COUNT = 3; // Nombre de cartes visibles simultanément
 
-    // 1re carte : F1 Concept | 2e carte : Aston Martin AMR23
+    // Pour ajouter un nouveau modèle, copie-colle juste une ligne ici :
     const models = [
         { id: 'f1_1', name: 'F1 Concept', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' },
         { id: 'amr23', name: 'AMR23', glb: 'amr23.glb', thumb: 'assets/amr23.png', status: 'READY' },
@@ -13,11 +15,11 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' }
     ];
 
-    let page = 0;
+    let startIndex = 0;
     let isOpen = false;
-    const totalPages = Math.max(1, Math.ceil(models.length / PER_PAGE));
+    const maxStart = Math.max(0, models.length - VISIBLE_COUNT);
 
-    // Chargement des miniatures par chemin (pour afficher f1_base.png et amr23.png)
+    // Cache des miniatures
     const thumbCache = {};
     models.forEach((m) => {
         if (!thumbCache[m.thumb]) {
@@ -28,7 +30,6 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         }
     });
 
-    // Création du canvas hors écran
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -37,10 +38,9 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     const texture = new window.THREE.CanvasTexture(canvas);
     texture.anisotropy = 8;
 
-    // Panneau A-Frame (SANS la classe 'cliquable' tant qu'il est fermé)
     const panel = document.createElement('a-plane');
-    panel.setAttribute('width', '1.45');
-    panel.setAttribute('height', '0.77');
+    panel.setAttribute('width', '1.50');
+    panel.setAttribute('height', '0.66');
     panel.setAttribute('position', '0 1.25 -0.95');
     panel.setAttribute('visible', 'false');
     panel.setAttribute('material', {
@@ -128,65 +128,95 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Grille 3 colonnes x 2 lignes (6 cartes)
-        const cols = 3;
-        const startX = 48;
-        const startY = 114;
-        const gap = 24;
-        const cellW = (W - startX * 2 - gap * (cols - 1)) / cols;
-        const cellH = 238;
-        const thumbH = 186;
+        // Boutons flèches gauche / droite
+        const arrowW = 64;
+        const arrowH = 140;
+        const arrowY = 230;
+        const canPrev = startIndex > 0;
+        const canNext = startIndex < maxStart;
 
-        const slice = models.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
+        const prevBox = { x: 24, y: arrowY, w: arrowW, h: arrowH };
+        drawChamferRect(prevBox.x, prevBox.y, prevBox.w, prevBox.h, 12);
+        ctx.fillStyle = canPrev ? 'rgba(0, 245, 255, 0.18)' : 'rgba(15, 23, 42, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = canPrev ? '#00f5ff' : 'rgba(0, 245, 255, 0.25)';
+        ctx.stroke();
+        ctx.fillStyle = canPrev ? '#00f5ff' : 'rgba(0, 245, 255, 0.3)';
+        ctx.font = `900 42px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('‹', prevBox.x + prevBox.w / 2, prevBox.y + arrowH / 2 + 14);
+        if (canPrev) hitZones.push({ ...prevBox, action: 'prev' });
+
+        const nextBox = { x: W - 24 - arrowW, y: arrowY, w: arrowW, h: arrowH };
+        drawChamferRect(nextBox.x, nextBox.y, nextBox.w, nextBox.h, 12);
+        ctx.fillStyle = canNext ? 'rgba(0, 245, 255, 0.18)' : 'rgba(15, 23, 42, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = canNext ? '#00f5ff' : 'rgba(0, 245, 255, 0.25)';
+        ctx.stroke();
+        ctx.fillStyle = canNext ? '#00f5ff' : 'rgba(0, 245, 255, 0.3)';
+        ctx.font = `900 42px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('›', nextBox.x + nextBox.w / 2, nextBox.y + arrowH / 2 + 14);
+        if (canNext) hitZones.push({ ...nextBox, action: 'next' });
+
+        // Cartes horizontales (3 visibles)
+        const areaX = 112;
+        const areaW = W - areaX * 2;
+        const gap = 28;
+        const cardW = (areaW - gap * (VISIBLE_COUNT - 1)) / VISIBLE_COUNT;
+        const cardH = 340;
+        const cardY = 130;
+        const thumbH = 260;
+
+        const slice = models.slice(startIndex, startIndex + VISIBLE_COUNT);
 
         slice.forEach((model, i) => {
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            const x = startX + col * (cellW + gap);
-            const y = startY + row * (cellH + gap);
+            const x = areaX + i * (cardW + gap);
+            const y = cardY;
 
-            // Cadre de carte 100% transparent (bordure cyan uniquement)
-            drawChamferRect(x, y, cellW, cellH, 14);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = 'rgba(0, 245, 255, 0.70)';
+            drawChamferRect(x, y, cardW, cardH, 16);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(0, 245, 255, 0.75)';
             ctx.stroke();
 
             // Miniature transparente
             const img = thumbCache[model.thumb];
             if (img && img.complete && img.naturalWidth > 0) {
-                const pad = 10;
-                const maxW = cellW - pad * 2;
+                const pad = 14;
+                const maxW = cardW - pad * 2;
                 const maxH = thumbH - pad * 2;
                 const ratio = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
                 const dw = img.naturalWidth * ratio;
                 const dh = img.naturalHeight * ratio;
-                ctx.drawImage(img, x + (cellW - dw) / 2, y + (thumbH - dh) / 2, dw, dh);
+                ctx.drawImage(img, x + (cardW - dw) / 2, y + (thumbH - dh) / 2, dw, dh);
             } else {
                 ctx.fillStyle = model.status === 'READY' ? '#00f5ff' : 'rgba(224, 255, 255, 0.75)';
                 ctx.font = `900 28px ${font}`;
                 ctx.textAlign = 'center';
-                ctx.fillText(model.name, x + cellW / 2, y + thumbH / 2 + 10);
+                ctx.fillText(model.name, x + cardW / 2, y + thumbH / 2 + 10);
             }
 
             // Nom du modèle en bas de la carte
             ctx.fillStyle = '#e0ffff';
-            ctx.font = `700 22px ${font}`;
+            ctx.font = `700 24px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText(model.name, x + cellW / 2, y + cellH - 20);
+            ctx.fillText(model.name, x + cardW / 2, y + cardH - 28);
 
-            hitZones.push({ x, y, w: cellW, h: cellH, action: 'select', model });
+            hitZones.push({ x, y, w: cardW, h: cardH, action: 'select', model });
         });
 
-        // Pagination en bas
+        // Indicateur de position en bas
+        const endShown = Math.min(models.length, startIndex + VISIBLE_COUNT);
         ctx.fillStyle = 'rgba(224, 255, 255, 0.7)';
         ctx.font = `600 18px ${font}`;
         ctx.textAlign = 'center';
-        ctx.fillText(`PAGE ${page + 1} / ${totalPages}`, W / 2, H - 18);
+        ctx.fillText(`${startIndex + 1} - ${endShown} / ${models.length}`, W / 2, H - 24);
 
         texture.needsUpdate = true;
     }
 
-    // Gestion du clic laser / souris sur le panneau
     panel.addEventListener('click', (evt) => {
         if (!isOpen || !evt.detail?.intersection?.uv) return;
         const uv = evt.detail.intersection.uv;
@@ -197,6 +227,12 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
             if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
                 if (zone.action === 'close') {
                     close();
+                } else if (zone.action === 'prev' && startIndex > 0) {
+                    startIndex--;
+                    render();
+                } else if (zone.action === 'next' && startIndex < maxStart) {
+                    startIndex++;
+                    render();
                 } else if (zone.action === 'select' && onSelectModel) {
                     onSelectModel(zone.model);
                 }
@@ -208,7 +244,6 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     function open() {
         isOpen = true;
 
-        // Place le panneau juste devant les yeux de l'utilisateur à 0.95 m
         const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
         if (cam && cam.object3D) {
             const camPos = new window.THREE.Vector3();
