@@ -1,6 +1,4 @@
 // js/qaMenu.js — Menu Q&A style sci-fi / Void Runner
-// Le bouton SEE ANSWER est à l'intérieur de chaque carte (qaPopup.js)
-// et ouvre le cadre réponse HUD cyan centré (qaAnswerModal.js)
 
 import { initModelsPopup } from './modelsPopup.js';
 import { initQaPopup } from './qaPopup.js';
@@ -37,7 +35,6 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
-// Convertit une zone (x, y, w, h) du canvas (1280x760) en position 3D sur le plan (1.75m x 1.04m)
 function createHitZone(parent, { x, y, w, h, canvasW = 1280, canvasH = 760, planeW = 1.75, planeH = 1.04, onClick }) {
     const btn = document.createElement('a-plane');
     const worldW = (w / canvasW) * planeW;
@@ -83,10 +80,8 @@ export function initQaMenu({ sceneEl }) {
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    // Cadre réponse HUD cyan centré devant les yeux
     const answerModal = initQaAnswerModal({ sceneEl });
 
-    // Pop-up horizontal Q&A (s'ouvre devant le menu au clic sur "Explore Q&A")
     const qaPopup = initQaPopup({
         sceneEl,
         onSeeAnswer: ({ card }) => {
@@ -94,31 +89,47 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
-    // Cache des modèles déjà chargés pour un switch instantané
+    // Cache des modèles + suivi du modèle actuellement affiché
     const modelCache = {};
+    let currentModelEl = null;
 
-    // Place le modèle 3D sélectionné juste devant la caméra et ferme les fenêtres inutiles
+    function getActiveModelEl() {
+        if (currentModelEl) return currentModelEl;
+        const defaultEl = document.getElementById('f1-model');
+        if (defaultEl) {
+            if (!defaultEl.hasAttribute('auto-explode')) {
+                defaultEl.setAttribute('auto-explode', '');
+            }
+            currentModelEl = defaultEl;
+        }
+        return currentModelEl;
+    }
+
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
         const defaultModelEl = document.getElementById('f1-model');
         if (!root || !defaultModelEl) return;
 
-        // Enregistre le modèle initial (f1.glb) dans le cache la première fois
+        // S'assure que le modèle de base a bien auto-explode
         const defaultSrc = defaultModelEl.getAttribute('gltf-model');
         if (defaultSrc && !modelCache[defaultSrc]) {
+            if (!defaultModelEl.hasAttribute('auto-explode')) {
+                defaultModelEl.setAttribute('auto-explode', '');
+            }
             modelCache[defaultSrc] = defaultModelEl;
         }
 
         if (model && model.glb) {
-            // Cache tous les modèles actuellement dans le cache
+            // Cache tous les modèles
             Object.values(modelCache).forEach((el) => {
                 el.setAttribute('visible', 'false');
             });
 
-            // Si le modèle n'a jamais été chargé, on le crée une seule fois
+            // Crée le nouveau modèle une seule fois avec auto-explode
             if (!modelCache[model.glb]) {
                 const newEl = document.createElement('a-entity');
                 newEl.setAttribute('gltf-model', model.glb);
+                newEl.setAttribute('auto-explode', '');
 
                 const baseScale = defaultModelEl.getAttribute('scale');
                 const baseRot = defaultModelEl.getAttribute('rotation');
@@ -129,11 +140,11 @@ export function initQaMenu({ sceneEl }) {
                 modelCache[model.glb] = newEl;
             }
 
-            // Affiche immédiatement le modèle choisi
-            modelCache[model.glb].setAttribute('visible', 'true');
+            currentModelEl = modelCache[model.glb];
+            currentModelEl.setAttribute('visible', 'true');
         }
 
-        // Calcule une position propre à 1.1 m devant les yeux
+        // Place le modèle à 1.1 m devant les yeux
         const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
         if (cam && cam.object3D) {
             const camPos = new window.THREE.Vector3();
@@ -153,24 +164,18 @@ export function initQaMenu({ sceneEl }) {
         refreshRaycasters();
     }
 
-    // Pop-up galerie 3D Models (s'ouvre devant le menu au clic sur "Explore 3D Models")
     const modelsPopup = initModelsPopup({
         sceneEl,
         onSelectModel: (model) => {
             console.log('[3D MODELS] Sélectionné :', model.name, model.glb);
-
-            // 1. Ferme toutes les fenêtres inutiles
             if (modelsPopup) modelsPopup.close();
             if (qaPopup) qaPopup.close();
             if (answerModal) answerModal.close();
-
-            // 2. Place et affiche le modèle 3D devant l'utilisateur
             placeModelInFront(model);
         }
     });
 
-    // État du menu
-    let activeTab = 'home'; // 'home' | 'qa' | 'models' | 'exploded'
+    let activeTab = 'home';
 
     const buttons = [
         { id: 'qa', label: 'Explore Q&A' },
@@ -198,7 +203,6 @@ export function initQaMenu({ sceneEl }) {
         const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond sombre semi-transparent + lueur cyan
         ctx.fillStyle = 'rgba(8, 15, 22, 0.78)';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -208,12 +212,10 @@ export function initQaMenu({ sceneEl }) {
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 2. Cadre extérieur fin cyan
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.lineWidth = 4;
         ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
 
-        // 3. Titre en haut à gauche
         ctx.fillStyle = '#38bdf8';
         ctx.font = `900 54px ${font}`;
         ctx.textAlign = 'left';
@@ -223,7 +225,6 @@ export function initQaMenu({ sceneEl }) {
         ctx.font = `600 20px ${font}`;
         ctx.fillText('INTERACTIVE ARCHIVE', 58, 140);
 
-        // 4. Colonne de boutons à gauche
         buttons.forEach((b, i) => {
             const y = startY + i * (btnH + gap);
             const isActive = activeTab === b.id;
@@ -253,7 +254,6 @@ export function initQaMenu({ sceneEl }) {
             }
         });
 
-        // 5. Zone de contenu à droite selon l'onglet actif
         const rightX = 500;
         const rightW = CANVAS_W - rightX - 64;
         const centerX = rightX + rightW / 2;
@@ -266,14 +266,23 @@ export function initQaMenu({ sceneEl }) {
             ctx.fillText('3D MODELS', centerX, 270);
             ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
             ctx.font = `400 26px ${font}`;
-            wrapText(ctx, 'More interactive 3D models coming soon (DNA, Jet Engine, Solar System).', centerX, 345, rightW - 40, 40);
+            wrapText(ctx, 'Select a model to display it in front of you.', centerX, 345, rightW - 40, 40);
         } else if (activeTab === 'exploded') {
             ctx.fillStyle = '#38bdf8';
             ctx.font = `900 46px ${font}`;
             ctx.fillText('EXPLODED VIEW', centerX, 270);
             ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
             ctx.font = `400 26px ${font}`;
-            wrapText(ctx, 'Exploded view toggle will be connected here.', centerX, 345, rightW - 40, 40);
+            const activeEl = getActiveModelEl();
+            const isExp = activeEl?.components['auto-explode']?.isExploded;
+            wrapText(
+                ctx,
+                isExp ? 'Current model is exploded. Click again to reassemble.' : 'Current model is assembled. Click again to explode.',
+                centerX,
+                345,
+                rightW - 40,
+                40
+            );
         } else {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
             ctx.font = `700 32px ${font}`;
@@ -295,7 +304,6 @@ export function initQaMenu({ sceneEl }) {
             );
         }
 
-        // 6. Bouton bas gauche : ← QUIT
         const quitX = 56;
         const quitY = CANVAS_H - 108;
         const quitW = 210;
@@ -316,7 +324,6 @@ export function initQaMenu({ sceneEl }) {
         refreshRaycasters();
     }
 
-    // Zones cliquables pour les 4 boutons à gauche
     buttons.forEach((b, i) => {
         const y = startY + i * (btnH + gap);
         createHitZone(menuEntity, {
@@ -330,6 +337,16 @@ export function initQaMenu({ sceneEl }) {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
                     if (modelsPopup) modelsPopup.open();
+                } else if (b.id === 'exploded') {
+                    if (qaPopup) qaPopup.close();
+                    if (answerModal) answerModal.close();
+                    if (modelsPopup) modelsPopup.close();
+
+                    // Déclenche la vue éclatée UNIQUEMENT sur la voiture affichée devant toi
+                    const activeEl = getActiveModelEl();
+                    if (activeEl && activeEl.components && activeEl.components['auto-explode']) {
+                        activeEl.components['auto-explode'].toggle();
+                    }
                 } else {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
