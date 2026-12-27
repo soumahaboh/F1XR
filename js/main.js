@@ -4,6 +4,7 @@ import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
 import { initCatalog } from './catalog.js';
+import { initNetwork } from './network.js';
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
@@ -26,6 +27,18 @@ if (btnArTop && sceneEl) {
 
 // Module Inspection (clic pièce -> isolation + fiche + Retour)
 const inspectApi = initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debugText });
+
+// Module Constellation / Network Q&A derrière la F1
+initNetwork({
+    sceneEl,
+    jsonPath: 'data/f1.json',
+    onSelectNode: ({ type, text, index }) => {
+        if (debugText) {
+            const label = type === 'question' ? 'QUESTION' : 'REPONSE';
+            debugText.setAttribute('value', `${label} ${index + 1} : ${text}`);
+        }
+    }
+});
 
 // Liste des objets déplaçables au Grip uniquement quand on les pointe
 const draggableTargets = [

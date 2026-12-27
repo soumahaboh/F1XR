@@ -1,0 +1,32 @@
+{
+    "id": "f1",
+    "title": "Formule 1",
+    "subtitle": "Monoplaces modernes — Ère hybride",
+    "file": "f1.glb",
+    "qa": [
+        {
+            "q": "Quand le championnat moderne de Formule 1 a-t-il été créé ?",
+            "r": "En 1950, avec le tout premier Grand Prix disputé sur le circuit de Silverstone, au Royaume-Uni."
+        },
+        {
+            "q": "Quelle technologie propulse une F1 actuelle ?",
+            "r": "Un V6 turbo hybride 1.6 L couplé à deux systèmes de récupération d'énergie (MGU-K et MGU-H) développant environ 1 000 ch."
+        },
+        {
+            "q": "Une F1 pourrait-elle vraiment rouler au plafond ?",
+            "r": "En théorie oui : à haute vitesse, ses ailerons et son fond plat génèrent un appui aérodynamique supérieur à son propre poids."
+        },
+        {
+            "q": "Quel est le poids minimal d'une F1 avec son pilote ?",
+            "r": "Environ 798 kg (sans le carburant), grâce à une monocoque en fibre de carbone extrêmement légère et rigide."
+        },
+        {
+            "q": "Pourquoi les pneus sont-ils chauffés avant le départ ?",
+            "r": "Pour atteindre leur fenêtre de température idéale (environ 90–100 °C) et offrir une adhérence maximale dès le premier virage."
+        },
+        {
+            "q": "À quoi sert le Halo au-dessus du cockpit ?",
+            "r": "Cette structure en titane protège la tête du pilote contre les chocs frontaux et les débris lourds. Obligatoire depuis 2018."
+        }
+    ]
+}
