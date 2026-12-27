@@ -2,6 +2,7 @@
 // Le bouton SEE ANSWER est à l'intérieur de chaque carte (qaPopup.js)
 // et ouvre le cadre réponse HUD cyan centré (qaAnswerModal.js)
 
+import { initModelsPopup } from './modelsPopup.js';
 import { initQaPopup } from './qaPopup.js';
 import { initQaAnswerModal } from './qaAnswerModal.js';
 
@@ -90,6 +91,15 @@ export function initQaMenu({ sceneEl }) {
         sceneEl,
         onSeeAnswer: ({ card }) => {
             if (answerModal) answerModal.open(card);
+        }
+    });
+
+    // Pop-up galerie 3D Models (s'ouvre devant le menu au clic sur "Explore 3D Models")
+    const modelsPopup = initModelsPopup({
+        sceneEl,
+        onSelectModel: (model) => {
+            console.log('[3D MODELS] Sélectionné :', model.name, model.glb);
+            modelsPopup.close();
         }
     });
 
@@ -249,9 +259,15 @@ export function initQaMenu({ sceneEl }) {
                 activeTab = b.id;
                 if (b.id === 'qa') {
                     if (qaPopup) qaPopup.open();
+                    if (modelsPopup) modelsPopup.close();
+                } else if (b.id === 'models') {
+                    if (qaPopup) qaPopup.close();
+                    if (answerModal) answerModal.close();
+                    if (modelsPopup) modelsPopup.open();
                 } else {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
+                    if (modelsPopup) modelsPopup.close();
                 }
                 render();
             }
