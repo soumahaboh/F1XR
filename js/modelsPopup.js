@@ -1,4 +1,4 @@
-// js/modelsPopup.js — Carrousel horizontal défilable de modèles 3D
+// js/modelsPopup.js — Carrousel horizontal avec défilement fluide animé
 
 export function initModelsPopup({ sceneEl, onSelectModel }) {
     const W = 1280;
@@ -15,7 +15,9 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' }
     ];
 
-    let startIndex = 0;
+    let targetIndex = 0;      // Index cible (entier)
+    let scrollOffset = 0;     // Position animée (décimale)
+    let animFrame = null;     // Référence requestAnimationFrame
     let isOpen = false;
     const maxStart = Math.max(0, models.length - VISIBLE_COUNT);
 
@@ -84,6 +86,27 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         ctx.closePath();
     }
 
+    function animateScroll() {
+        const diff = targetIndex - scrollOffset;
+        if (Math.abs(diff) < 0.005) {
+            scrollOffset = targetIndex;
+            render();
+            animFrame = null;
+            return;
+        }
+
+        // Glissement fluide avec amorti (0.18 = vitesse douce et réactive)
+        scrollOffset += diff * 0.18;
+        render();
+        animFrame = requestAnimationFrame(animateScroll);
+    }
+
+    function startAnimation() {
+        if (!animFrame) {
+            animFrame = requestAnimationFrame(animateScroll);
+        }
+    }
+
     let hitZones = [];
 
     function render() {
@@ -132,8 +155,8 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         const arrowW = 64;
         const arrowH = 140;
         const arrowY = 230;
-        const canPrev = startIndex > 0;
-        const canNext = startIndex < maxStart;
+        const canPrev = targetIndex > 0;
+        const canNext = targetIndex < maxStart;
 
         const prevBox = { x: 24, y: arrowY, w: arrowW, h: arrowH };
         drawChamferRect(prevBox.x, prevBox.y, prevBox.w, prevBox.h, 12);
@@ -161,7 +184,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         ctx.fillText('›', nextBox.x + nextBox.w / 2, nextBox.y + arrowH / 2 + 14);
         if (canNext) hitZones.push({ ...nextBox, action: 'next' });
 
-        // Cartes horizontales (3 visibles)
+        // Zone de défilement découpée (clip) pour les cartes
         const areaX = 112;
         const areaW = W - areaX * 2;
         const gap = 28;
@@ -169,12 +192,19 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         const cardH = 340;
         const cardY = 130;
         const thumbH = 260;
+        const step = cardW + gap;
 
-        const slice = models.slice(startIndex, startIndex + VISIBLE_COUNT);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(areaX - 4, cardY - 6, areaW + 8, cardH + 12);
+        ctx.clip();
 
-        slice.forEach((model, i) => {
-            const x = areaX + i * (cardW + gap);
+        models.forEach((model, i) => {
+            const x = areaX + (i - scrollOffset) * step;
             const y = cardY;
+
+            // Ne dessine pas les cartes complètement hors de la fenêtre visible
+            if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
 
             drawChamferRect(x, y, cardW, cardH, 16);
             ctx.lineWidth = 2.5;
@@ -204,15 +234,22 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
             ctx.textAlign = 'center';
             ctx.fillText(model.name, x + cardW / 2, y + cardH - 28);
 
-            hitZones.push({ x, y, w: cardW, h: cardH, action: 'select', model });
+            // Zone cliquable limitée à la partie visible dans la fenêtre
+            const hitX = Math.max(areaX, x);
+            const hitRight = Math.min(areaX + areaW, x + cardW);
+            if (hitRight > hitX) {
+                hitZones.push({ x: hitX, y, w: hitRight - hitX, h: cardH, action: 'select', model });
+            }
         });
 
+        ctx.restore();
+
         // Indicateur de position en bas
-        const endShown = Math.min(models.length, startIndex + VISIBLE_COUNT);
+        const endShown = Math.min(models.length, targetIndex + VISIBLE_COUNT);
         ctx.fillStyle = 'rgba(224, 255, 255, 0.7)';
         ctx.font = `600 18px ${font}`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${startIndex + 1} - ${endShown} / ${models.length}`, W / 2, H - 24);
+        ctx.fillText(`${targetIndex + 1} - ${endShown} / ${models.length}`, W / 2, H - 24);
 
         texture.needsUpdate = true;
     }
@@ -227,12 +264,12 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
             if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
                 if (zone.action === 'close') {
                     close();
-                } else if (zone.action === 'prev' && startIndex > 0) {
-                    startIndex--;
-                    render();
-                } else if (zone.action === 'next' && startIndex < maxStart) {
-                    startIndex++;
-                    render();
+                } else if (zone.action === 'prev' && targetIndex > 0) {
+                    targetIndex--;
+                    startAnimation();
+                } else if (zone.action === 'next' && targetIndex < maxStart) {
+                    targetIndex++;
+                    startAnimation();
                 } else if (zone.action === 'select' && onSelectModel) {
                     onSelectModel(zone.model);
                 }
@@ -267,6 +304,10 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
 
     function close() {
         isOpen = false;
+        if (animFrame) {
+            cancelAnimationFrame(animFrame);
+            animFrame = null;
+        }
         panel.classList.remove('cliquable');
         panel.setAttribute('visible', 'false');
         refreshRaycasters();
