@@ -94,18 +94,43 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
+    // Cache des modèles déjà chargés pour un switch instantané
+    const modelCache = {};
+
     // Place le modèle 3D sélectionné juste devant la caméra et ferme les fenêtres inutiles
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
-        const modelEl = document.getElementById('f1-model');
-        if (!root || !modelEl) return;
+        const defaultModelEl = document.getElementById('f1-model');
+        if (!root || !defaultModelEl) return;
 
-        // Charge le fichier .glb choisi si différent
+        // Enregistre le modèle initial (f1.glb) dans le cache la première fois
+        const defaultSrc = defaultModelEl.getAttribute('gltf-model');
+        if (defaultSrc && !modelCache[defaultSrc]) {
+            modelCache[defaultSrc] = defaultModelEl;
+        }
+
         if (model && model.glb) {
-            const currentSrc = modelEl.getAttribute('gltf-model');
-            if (currentSrc !== model.glb) {
-                modelEl.setAttribute('gltf-model', model.glb);
+            // Cache tous les modèles actuellement dans le cache
+            Object.values(modelCache).forEach((el) => {
+                el.setAttribute('visible', 'false');
+            });
+
+            // Si le modèle n'a jamais été chargé, on le crée une seule fois
+            if (!modelCache[model.glb]) {
+                const newEl = document.createElement('a-entity');
+                newEl.setAttribute('gltf-model', model.glb);
+
+                const baseScale = defaultModelEl.getAttribute('scale');
+                const baseRot = defaultModelEl.getAttribute('rotation');
+                if (baseScale) newEl.setAttribute('scale', baseScale);
+                if (baseRot) newEl.setAttribute('rotation', baseRot);
+
+                root.appendChild(newEl);
+                modelCache[model.glb] = newEl;
             }
+
+            // Affiche immédiatement le modèle choisi
+            modelCache[model.glb].setAttribute('visible', 'true');
         }
 
         // Calcule une position propre à 1.1 m devant les yeux
@@ -120,7 +145,7 @@ export function initQaMenu({ sceneEl }) {
             camDir.normalize();
 
             const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
-            targetPos.y = Math.max(0.6, camPos.y - 0.35); // un peu sous le niveau des yeux
+            targetPos.y = Math.max(0.6, camPos.y - 0.35);
             root.object3D.position.copy(targetPos);
         }
 
