@@ -235,3 +235,18 @@ export function initQaMenu({ sceneEl }) {
         const y = startY + i * (btnH + gap);
         createHitZone(menuEntity, {
             x: btnX, y, w: btnW, h: btnH,
+            onClick: () => {
+                activeTab = b.id;
+                if (b.id === 'qa') {
+                    if (qaPopup) qaPopup.open();
+                } else {
+                    if (qaPopup) qaPopup.close();
+                }
+                render();
+            }
+        });
+    });
+
+    render();
+    return menuEntity;
+}
