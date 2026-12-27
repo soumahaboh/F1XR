@@ -59,7 +59,7 @@ export function initQaAnswerModal({ sceneEl }) {
     const modalEl = document.createElement('a-entity');
     modalEl.setAttribute('id', 'qa-answer-modal');
     // Placé devant les cartes (#qa-popup est à z = -1.42), centré devant les yeux
-    modalEl.setAttribute('position', '0 1.25 -1.25');
+    modalEl.setAttribute('position', '0 1.25 -1.18');
     modalEl.setAttribute('visible', 'false');
     sceneEl.appendChild(modalEl);
 
@@ -76,7 +76,9 @@ export function initQaAnswerModal({ sceneEl }) {
         transparent: true,
         depthWrite: false
     });
-    modalEl.setObject3D('mesh', new THREE.Mesh(geo, mat));
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 10; // Force l'affichage DEVANT le panneau des cartes
+    modalEl.setObject3D('mesh', mesh);
 
     const hitZones = [];
 
@@ -110,7 +112,7 @@ export function initQaAnswerModal({ sceneEl }) {
         // 1. Fond sombre + grille cyan subtile découpée dans la forme octogonale
         ctx.save();
         drawOctagonPath(ctx, padX, padY, boxW, boxH, cut);
-        ctx.fillStyle = 'rgba(4, 24, 30, 0.90)';
+        ctx.fillStyle = 'rgba(4, 24, 30, 0.92)';
         ctx.fill();
         ctx.clip();
 
