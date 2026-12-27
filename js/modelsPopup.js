@@ -201,6 +201,24 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
 
     function open() {
         isOpen = true;
+
+        // Place le panneau juste devant les yeux de l'utilisateur à 0.95 m
+        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
+        if (cam && cam.object3D) {
+            const camPos = new window.THREE.Vector3();
+            const camDir = new window.THREE.Vector3();
+            cam.object3D.getWorldPosition(camPos);
+            cam.object3D.getWorldDirection(camDir);
+            // En Three.js, la caméra regarde vers -Z, donc getWorldDirection pointe vers l'arrière
+            camDir.negate();
+            camDir.y = 0; // garde le panneau bien droit à hauteur des yeux
+            camDir.normalize();
+
+            const targetPos = camPos.clone().add(camDir.multiplyScalar(0.95));
+            panel.object3D.position.copy(targetPos);
+            panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+        }
+
         render();
         panel.setAttribute('visible', 'true');
         refreshRaycasters();
