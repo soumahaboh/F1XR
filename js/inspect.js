@@ -3,7 +3,7 @@
 // - Rotation douce + Grip fiable
 // - Callouts / lignes flottantes SANS cadre lourd autour de la pièce
 // - Titre éditorial flottant à droite + compteur de découverte
-// - Aucune boîte invisible ne bloque le raycaster quand l'inspection est fermée
+// - Aucune boîte invisible ne bloque le raycaster (ni fermée, ni en mode solo)
 
 function createFloatingLabel(parent, { text, subtext, pos, lineTo }) {
     const group = document.createElement('a-entity');
@@ -66,7 +66,6 @@ function createEditorialPanel(sceneEl) {
     panel.setAttribute('position', '0.68 1.02 -0.88');
     panel.setAttribute('rotation', '0 -18 0');
     panel.setAttribute('visible', 'false');
-    // PAS de .cliquable au démarrage
 
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -179,16 +178,7 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
     inspectRoot.setAttribute('position', '0 1.0 -0.85');
     inspectRoot.setAttribute('visible', 'false');
     inspectRoot.setAttribute('auto-rotate', 'speed: 14');
-    // PAS de .cliquable au démarrage
     sceneEl.appendChild(inspectRoot);
-
-    const hitBox = document.createElement('a-box');
-    hitBox.setAttribute('width', '0.52');
-    hitBox.setAttribute('height', '0.52');
-    hitBox.setAttribute('depth', '0.52');
-    hitBox.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-    // PAS de .cliquable au démarrage
-    inspectRoot.appendChild(hitBox);
 
     const labelsRoot = document.createElement('a-entity');
     labelsRoot.setAttribute('id', 'inspect-labels');
@@ -202,7 +192,7 @@ export function initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debu
     const discoveredParts = new Set();
 
     function setInspectInteractive(active) {
-        [inspectRoot, hitBox, partPanel.el].forEach((el) => {
+        [inspectRoot, partPanel.el].forEach((el) => {
             if (active) el.classList.add('cliquable');
             else el.classList.remove('cliquable');
         });
