@@ -33,9 +33,10 @@ if (f1Root) f1Root.classList.remove('cliquable');
 if (f1Model) f1Model.classList.remove('cliquable');
 if (infoPanel) infoPanel.classList.remove('cliquable');
 
-// Crée un bouton toggle dans le dock en bas
-function createDockToggleButton({ id, label, posX, targetEl, activeColor = '#38bdf8', defaultColor = '#1e293b' }) {
-    if (!mainDock || !targetEl) return null;
+// Crée un bouton toggle dans le dock en bas (accepte un ou plusieurs éléments)
+function createDockToggleButton({ id, label, posX, targetEls, activeColor = '#38bdf8', defaultColor = '#1e293b' }) {
+    const targets = (Array.isArray(targetEls) ? targetEls : [targetEls]).filter(Boolean);
+    if (!mainDock || targets.length === 0) return null;
 
     const btn = document.createElement('a-entity');
     btn.setAttribute('id', id);
@@ -63,14 +64,14 @@ function createDockToggleButton({ id, label, posX, targetEl, activeColor = '#38b
     btn.addEventListener('click', () => {
         isActive = !isActive;
 
-        if (isActive) {
-            targetEl.classList.add('cliquable');
-            bg.setAttribute('color', activeColor);
-            if (debugText) debugText.setAttribute('value', `${label} : ACTIF (Grip pour deplacer)`);
-        } else {
-            targetEl.classList.remove('cliquable');
-            bg.setAttribute('color', defaultColor);
-            if (debugText) debugText.setAttribute('value', `${label} : VERROUILLE`);
+        targets.forEach((el) => {
+            if (isActive) el.classList.add('cliquable');
+            else el.classList.remove('cliquable');
+        });
+
+        bg.setAttribute('color', isActive ? activeColor : defaultColor);
+        if (debugText) {
+            debugText.setAttribute('value', isActive ? `${label} : ACTIF (Grip pour deplacer)` : `${label} : VERROUILLE`);
         }
 
         refreshRaycasters();
@@ -105,14 +106,14 @@ createDockToggleButton({
     id: 'btn-move-f1',
     label: 'Move F1',
     posX: -0.32,
-    targetEl: f1Root
+    targetEls: [f1Root, f1Model] // Inclut f1Model pour que le faisceau touche le mesh 3D
 });
 
 createDockToggleButton({
     id: 'btn-move-panel',
     label: 'Move Panel',
     posX: 0.32,
-    targetEl: infoPanel
+    targetEls: [infoPanel]
 });
 
 // Objets déplaçables au Grip (uniquement actifs quand ils ont la classe .cliquable)
