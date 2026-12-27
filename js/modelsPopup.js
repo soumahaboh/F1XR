@@ -1,4 +1,4 @@
-// js/modelsPopup.js — Carrousel horizontal avec défilement fluide animé
+// js/modelsPopup.js — Carrousel horizontal avec glissement fluide (420 ms)
 
 export function initModelsPopup({ sceneEl, onSelectModel }) {
     const W = 1280;
@@ -15,9 +15,12 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' }
     ];
 
-    let targetIndex = 0;      // Index cible (entier)
-    let scrollOffset = 0;     // Position animée (décimale)
-    let animFrame = null;     // Référence requestAnimationFrame
+    let targetIndex = 0;       // Index cible (entier)
+    let scrollOffset = 0;      // Position animée (décimale)
+    let animStartVal = 0;      // Position au début de l'animation
+    let animStartTime = 0;     // Timestamp du début
+    let animTimer = null;      // Timer d'animation
+    const ANIM_DURATION = 420; // Durée en ms (bien visible et fluide)
     let isOpen = false;
     const maxStart = Math.max(0, models.length - VISIBLE_COUNT);
 
@@ -86,25 +89,31 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
         ctx.closePath();
     }
 
-    function animateScroll() {
-        const diff = targetIndex - scrollOffset;
-        if (Math.abs(diff) < 0.005) {
-            scrollOffset = targetIndex;
-            render();
-            animFrame = null;
-            return;
-        }
-
-        // Glissement fluide avec amorti (0.18 = vitesse douce et réactive)
-        scrollOffset += diff * 0.18;
-        render();
-        animFrame = requestAnimationFrame(animateScroll);
-    }
-
     function startAnimation() {
-        if (!animFrame) {
-            animFrame = requestAnimationFrame(animateScroll);
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
         }
+
+        animStartVal = scrollOffset;
+        animStartTime = performance.now();
+
+        animTimer = setInterval(() => {
+            const elapsed = performance.now() - animStartTime;
+            const t = Math.min(1, elapsed / ANIM_DURATION);
+            // Courbe douce ease-out cubic
+            const eased = 1 - Math.pow(1 - t, 3);
+
+            scrollOffset = animStartVal + (targetIndex - animStartVal) * eased;
+            render();
+
+            if (t >= 1) {
+                scrollOffset = targetIndex;
+                render();
+                clearInterval(animTimer);
+                animTimer = null;
+            }
+        }, 16); // ~60 images/seconde, fonctionne même en WebXR/VR
     }
 
     let hitZones = [];
@@ -255,65 +264,4 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     }
 
     panel.addEventListener('click', (evt) => {
-        if (!isOpen || !evt.detail?.intersection?.uv) return;
-        const uv = evt.detail.intersection.uv;
-        const px = uv.x * W;
-        const py = (1 - uv.y) * H;
-
-        for (const zone of hitZones) {
-            if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
-                if (zone.action === 'close') {
-                    close();
-                } else if (zone.action === 'prev' && targetIndex > 0) {
-                    targetIndex--;
-                    startAnimation();
-                } else if (zone.action === 'next' && targetIndex < maxStart) {
-                    targetIndex++;
-                    startAnimation();
-                } else if (zone.action === 'select' && onSelectModel) {
-                    onSelectModel(zone.model);
-                }
-                break;
-            }
-        }
-    });
-
-    function open() {
-        isOpen = true;
-
-        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
-        if (cam && cam.object3D) {
-            const camPos = new window.THREE.Vector3();
-            const camDir = new window.THREE.Vector3();
-            cam.object3D.getWorldPosition(camPos);
-            cam.object3D.getWorldDirection(camDir);
-            camDir.negate();
-            camDir.y = 0;
-            camDir.normalize();
-
-            const targetPos = camPos.clone().add(camDir.multiplyScalar(0.95));
-            panel.object3D.position.copy(targetPos);
-            panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
-        }
-
-        render();
-        panel.classList.add('cliquable');
-        panel.setAttribute('visible', 'true');
-        refreshRaycasters();
-    }
-
-    function close() {
-        isOpen = false;
-        if (animFrame) {
-            cancelAnimationFrame(animFrame);
-            animFrame = null;
-        }
-        panel.classList.remove('cliquable');
-        panel.setAttribute('visible', 'false');
-        refreshRaycasters();
-    }
-
-    render();
-
-    return { open, close, el: panel };
-}
+        if (!isOpen ||
