@@ -1,5 +1,5 @@
 // js/qaPopup.js — Pop-up Q&A en cartes verticales avec défilement horizontal
-// Style sombre / cyan, rendu sur un seul <canvas> 2D haute résolution
+// Chaque carte possède son propre bouton SEE ANSWER en bas
 
 const PLACEHOLDER_CARDS = [
     {
@@ -76,7 +76,7 @@ function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, o
     return btn;
 }
 
-export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
+export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = null }) {
     if (!sceneEl) return null;
 
     const CANVAS_W = 1400;
@@ -87,7 +87,6 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
 
     const popupEntity = document.createElement('a-entity');
     popupEntity.setAttribute('id', 'qa-popup');
-    // Placé légèrement DEVANT le menu principal (#qa-menu est à z = -1.65)
     popupEntity.setAttribute('position', '0 1.25 -1.42');
     popupEntity.setAttribute('visible', 'false');
     sceneEl.appendChild(popupEntity);
@@ -106,6 +105,19 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         depthWrite: false
     });
     popupEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+
+    // Dimensions des cartes (partagées entre le dessin et les hit zones)
+    const cardW = 266;
+    const cardH = 420;
+    const gap = 26;
+    const totalW = VISIBLE_COUNT * cardW + (VISIBLE_COUNT - 1) * gap;
+    const startX = (CANVAS_W - totalW) / 2;
+    const cardY = 200;
+
+    // Dimensions du bouton "SEE ANSWER" en bas de chaque carte
+    const cardBtnW = cardW - 44;
+    const cardBtnH = 48;
+    const cardBtnOffsetY = cardH - 68;
 
     let scrollIndex = 0;
     const maxScroll = Math.max(0, cards.length - VISIBLE_COUNT);
@@ -132,23 +144,21 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond sombre opaque / légèrement translucide
+        // 1. Fond sombre
         ctx.fillStyle = 'rgba(5, 10, 16, 0.92)';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Lueur subtile en bas à droite
         const glow = ctx.createRadialGradient(CANVAS_W * 0.85, CANVAS_H * 0.85, 30, CANVAS_W * 0.85, CANVAS_H * 0.85, 420);
         glow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Cadre cyan fin
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.lineWidth = 3;
         ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
 
-        // 2. Titre + sous-ligne
+        // 2. Titre
         ctx.fillStyle = '#bae6fd';
         ctx.font = `800 44px ${font}`;
         ctx.textAlign = 'center';
@@ -165,7 +175,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         ctx.font = `700 28px ${font}`;
         ctx.fillText('Explore the deck:', CANVAS_W / 2, 162);
 
-        // 3. Bouton CLOSE en haut à droite
+        // 3. Bouton CLOSE X
         const closeX = CANVAS_W - 150;
         const closeY = 34;
         const closeW = 114;
@@ -181,14 +191,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         ctx.textAlign = 'center';
         ctx.fillText('CLOSE X', closeX + closeW / 2, closeY + 32);
 
-        // 4. Cartes verticales (4 visibles côte à côte)
-        const cardW = 266;
-        const cardH = 420;
-        const gap = 26;
-        const totalW = VISIBLE_COUNT * cardW + (VISIBLE_COUNT - 1) * gap;
-        const startX = (CANVAS_W - totalW) / 2;
-        const cardY = 200;
-
+        // 4. Cartes verticales (4 visibles côte à côte) + bouton SEE ANSWER en bas de chacune
         for (let i = 0; i < VISIBLE_COUNT; i++) {
             const card = cards[scrollIndex + i];
             if (!card) continue;
@@ -201,32 +204,46 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
-            // Titre de la carte
+            // Titre
             ctx.fillStyle = '#ffffff';
             ctx.font = `800 32px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText(card.title, x + cardW / 2, cardY + 62);
+            ctx.fillText(card.title, x + cardW / 2, cardY + 58);
 
-            // Ligne d'accent cyan discrète sous le titre
+            // Ligne d'accent cyan
             ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.moveTo(x + 36, cardY + 84);
-            ctx.lineTo(x + cardW - 36, cardY + 84);
+            ctx.moveTo(x + 36, cardY + 80);
+            ctx.lineTo(x + cardW - 36, cardY + 80);
             ctx.stroke();
 
-            // Texte de la carte
+            // Texte
             ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
-            ctx.font = `400 22px ${font}`;
-            wrapText(ctx, card.body, x + cardW / 2, cardY + 132, cardW - 44, 34);
+            ctx.font = `400 21px ${font}`;
+            wrapText(ctx, card.body, x + cardW / 2, cardY + 124, cardW - 44, 32);
+
+            // Bouton SEE ANSWER en bas de la carte
+            const bx = x + 22;
+            const by = cardY + cardBtnOffsetY;
+            drawRoundedRect(ctx, bx, by, cardBtnW, cardBtnH, 8);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 18px ${font}`;
+            ctx.textAlign = 'center';
+            ctx.fillText('SEE ANSWER  ->', bx + cardBtnW / 2, by + 30);
         }
 
-        // 5. Flèches de défilement horizontal < et >
+        // 5. Flèches < et >
         const arrowY = cardY + cardH / 2 - 42;
         const arrowW = 58;
         const arrowH = 84;
 
-        // Flèche gauche <
         drawRoundedRect(ctx, 26, arrowY, arrowW, arrowH, 10);
         ctx.fillStyle = scrollIndex > 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
         ctx.fill();
@@ -238,7 +255,6 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         ctx.textAlign = 'center';
         ctx.fillText('<', 26 + arrowW / 2, arrowY + 55);
 
-        // Flèche droite >
         const rightArrowX = CANVAS_W - 26 - arrowW;
         drawRoundedRect(ctx, rightArrowX, arrowY, arrowW, arrowH, 10);
         ctx.fillStyle = scrollIndex < maxScroll ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
@@ -251,7 +267,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         ctx.textAlign = 'center';
         ctx.fillText('>', rightArrowX + arrowW / 2, arrowY + 55);
 
-        // 6. Barre de défilement horizontale (scrollbar cyan) en bas
+        // 6. Barre de scroll horizontale
         const trackX = startX;
         const trackY = cardY + cardH + 54;
         const trackW = totalW;
@@ -270,7 +286,6 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         ctx.fillStyle = '#38bdf8';
         ctx.fill();
 
-        // Compteur discret en bas
         ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
         ctx.font = `600 20px ${font}`;
         ctx.textAlign = 'center';
@@ -293,17 +308,16 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         setInteractive(false);
     }
 
-    // Zones cliquables (désactivées tant que le pop-up est fermé)
-    // 1. CLOSE X
+    // Hit zone : CLOSE X
     hitZones.push(createHitZone(popupEntity, {
         x: CANVAS_W - 150, y: 34, w: 114, h: 50,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: close
     }));
 
-    // 2. Flèche gauche <
+    // Hit zone : flèche gauche <
     hitZones.push(createHitZone(popupEntity, {
-        x: 26, y: 200 + 210 - 42, w: 58, h: 84,
+        x: 26, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
             if (scrollIndex > 0) {
@@ -313,9 +327,9 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
         }
     }));
 
-    // 3. Flèche droite >
+    // Hit zone : flèche droite >
     hitZones.push(createHitZone(popupEntity, {
-        x: CANVAS_W - 26 - 58, y: 200 + 210 - 42, w: 58, h: 84,
+        x: CANVAS_W - 26 - 58, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
             if (scrollIndex < maxScroll) {
@@ -324,6 +338,23 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS }) {
             }
         }
     }));
+
+    // Hit zones : bouton SEE ANSWER en bas de chacune des 4 cartes visibles
+    for (let i = 0; i < VISIBLE_COUNT; i++) {
+        const bx = startX + i * (cardW + gap) + 22;
+        const by = cardY + cardBtnOffsetY;
+        hitZones.push(createHitZone(popupEntity, {
+            x: bx, y: by, w: cardBtnW, h: cardBtnH,
+            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
+            onClick: () => {
+                const cardIndex = scrollIndex + i;
+                const card = cards[cardIndex];
+                if (card && typeof onSeeAnswer === 'function') {
+                    onSeeAnswer({ card, index: cardIndex });
+                }
+            }
+        }));
+    }
 
     render();
 

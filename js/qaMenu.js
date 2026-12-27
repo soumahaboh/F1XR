@@ -1,22 +1,7 @@
 // js/qaMenu.js — Menu Q&A style sci-fi / Void Runner
-// Ouvre le pop-up horizontal (qaPopup.js) au clic sur "Explore Q&A"
+// Le bouton SEE ANSWER est désormais à l'intérieur de chaque carte (qaPopup.js)
 
 import { initQaPopup } from './qaPopup.js';
-
-const SAMPLE_QA = [
-    {
-        q: "When was the modern Formula 1 World Championship created?",
-        a: "The modern Formula 1 World Championship began in 1950 at Silverstone, UK. Giuseppe Farina won the very first Drivers' title driving an Alfa Romeo."
-    },
-    {
-        q: "Why do Formula 1 cars have upside-down wings?",
-        a: "Unlike airplanes that generate lift, F1 wings push the car downward onto the track (downforce), allowing much higher cornering speeds without losing grip."
-    },
-    {
-        q: "What is the role of the Halo safety device?",
-        a: "Introduced in 2018, the titanium Halo protects the driver's head from flying debris and large impacts during crashes. It can withstand the weight of a London bus."
-    }
-];
 
 function drawChamferedRect(ctx, x, y, w, h, cut = 14) {
     ctx.beginPath();
@@ -100,9 +85,6 @@ export function initQaMenu({ sceneEl }) {
 
     // État du menu
     let activeTab = 'home'; // 'home' | 'qa' | 'models' | 'exploded'
-    let qaIndex = 0;
-    let showAnswer = false;
-    let seeAnswerHit = null;
 
     const buttons = [
         { id: 'qa', label: 'Explore Q&A' },
@@ -116,11 +98,6 @@ export function initQaMenu({ sceneEl }) {
     const btnH = 74;
     const startY = 205;
     const gap = 24;
-
-    const nextW = 330;
-    const nextH = 74;
-    const nextX = CANVAS_W - 64 - nextW;
-    const nextY = CANVAS_H - 115;
 
     function refreshRaycasters() {
         ['hand-right', 'hand-left'].forEach((id) => {
@@ -197,22 +174,7 @@ export function initQaMenu({ sceneEl }) {
 
         ctx.textAlign = 'center';
 
-        if (activeTab === 'qa') {
-            const item = SAMPLE_QA[qaIndex];
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-            ctx.font = `700 24px ${font}`;
-            ctx.fillText(`QUESTION ${qaIndex + 1} / ${SAMPLE_QA.length}`, centerX, 225);
-
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = `800 36px ${font}`;
-            wrapText(ctx, item.q, centerX, 290, rightW - 30, 46);
-
-            if (showAnswer) {
-                ctx.fillStyle = 'rgba(226, 232, 240, 0.95)';
-                ctx.font = `400 26px ${font}`;
-                wrapText(ctx, item.a, centerX, 420, rightW - 30, 38);
-            }
-        } else if (activeTab === 'models') {
+        if (activeTab === 'models') {
             ctx.fillStyle = '#38bdf8';
             ctx.font = `900 46px ${font}`;
             ctx.fillText('3D MODELS', centerX, 270);
@@ -239,7 +201,7 @@ export function initQaMenu({ sceneEl }) {
             ctx.font = `400 26px ${font}`;
             wrapText(
                 ctx,
-                'Select "Explore Q&A" on the left to start exploring questions and answers about Formula 1.',
+                'Select "Explore Q&A" on the left to open the interactive cards deck.',
                 centerX,
                 388,
                 rightW - 40,
@@ -264,25 +226,6 @@ export function initQaMenu({ sceneEl }) {
         ctx.textAlign = 'center';
         ctx.fillText('<-  QUIT', quitX + quitW / 2, quitY + 38);
 
-        // 7. Bouton bas droit : SEE ANSWER -> (visible UNIQUEMENT dans Explore Q&A)
-        if (activeTab === 'qa') {
-            drawChamferedRect(ctx, nextX, nextY, nextW, nextH, 12);
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-            ctx.fill();
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `800 24px ${font}`;
-            ctx.textAlign = 'center';
-            ctx.fillText(showAnswer ? 'NEXT QUESTION  ->' : 'SEE ANSWER  ->', nextX + nextW / 2, nextY + 46);
-
-            if (seeAnswerHit) seeAnswerHit.classList.add('cliquable');
-        } else {
-            if (seeAnswerHit) seeAnswerHit.classList.remove('cliquable');
-        }
-
         texture.needsUpdate = true;
         refreshRaycasters();
     }
@@ -292,34 +235,3 @@ export function initQaMenu({ sceneEl }) {
         const y = startY + i * (btnH + gap);
         createHitZone(menuEntity, {
             x: btnX, y, w: btnW, h: btnH,
-            onClick: () => {
-                activeTab = b.id;
-                if (b.id === 'qa') {
-                    showAnswer = false;
-                    if (qaPopup) qaPopup.open();
-                } else {
-                    if (qaPopup) qaPopup.close();
-                }
-                render();
-            }
-        });
-    });
-
-    // Zone cliquable pour SEE ANSWER / NEXT QUESTION
-    seeAnswerHit = createHitZone(menuEntity, {
-        x: nextX, y: nextY, w: nextW, h: nextH,
-        onClick: () => {
-            if (activeTab !== 'qa') return;
-            if (!showAnswer) {
-                showAnswer = true;
-            } else {
-                qaIndex = (qaIndex + 1) % SAMPLE_QA.length;
-                showAnswer = false;
-            }
-            render();
-        }
-    });
-
-    render();
-    return menuEntity;
-}
