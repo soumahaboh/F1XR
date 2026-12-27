@@ -264,4 +264,65 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     }
 
     panel.addEventListener('click', (evt) => {
-        if (!isOpen ||
+        if (!isOpen || !evt.detail?.intersection?.uv) return;
+        const uv = evt.detail.intersection.uv;
+        const px = uv.x * W;
+        const py = (1 - uv.y) * H;
+
+        for (const zone of hitZones) {
+            if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
+                if (zone.action === 'close') {
+                    close();
+                } else if (zone.action === 'prev' && targetIndex > 0) {
+                    targetIndex--;
+                    startAnimation();
+                } else if (zone.action === 'next' && targetIndex < maxStart) {
+                    targetIndex++;
+                    startAnimation();
+                } else if (zone.action === 'select' && onSelectModel) {
+                    onSelectModel(zone.model);
+                }
+                break;
+            }
+        }
+    });
+
+    function open() {
+        isOpen = true;
+
+        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
+        if (cam && cam.object3D) {
+            const camPos = new window.THREE.Vector3();
+            const camDir = new window.THREE.Vector3();
+            cam.object3D.getWorldPosition(camPos);
+            cam.object3D.getWorldDirection(camDir);
+            camDir.negate();
+            camDir.y = 0;
+            camDir.normalize();
+
+            const targetPos = camPos.clone().add(camDir.multiplyScalar(0.95));
+            panel.object3D.position.copy(targetPos);
+            panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+        }
+
+        render();
+        panel.classList.add('cliquable');
+        panel.setAttribute('visible', 'true');
+        refreshRaycasters();
+    }
+
+    function close() {
+        isOpen = false;
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
+        }
+        panel.classList.remove('cliquable');
+        panel.setAttribute('visible', 'false');
+        refreshRaycasters();
+    }
+
+    render();
+
+    return { open, close, el: panel };
+}
