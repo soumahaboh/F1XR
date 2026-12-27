@@ -89,47 +89,27 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
-    // Cache des modèles + suivi du modèle actuellement affiché
+    // Cache des modèles déjà chargés pour un switch instantané
     const modelCache = {};
-    let currentModelEl = null;
-
-    function getActiveModelEl() {
-        if (currentModelEl) return currentModelEl;
-        const defaultEl = document.getElementById('f1-model');
-        if (defaultEl) {
-            if (!defaultEl.hasAttribute('auto-explode')) {
-                defaultEl.setAttribute('auto-explode', '');
-            }
-            currentModelEl = defaultEl;
-        }
-        return currentModelEl;
-    }
 
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
         const defaultModelEl = document.getElementById('f1-model');
         if (!root || !defaultModelEl) return;
 
-        // S'assure que le modèle de base a bien auto-explode
         const defaultSrc = defaultModelEl.getAttribute('gltf-model');
         if (defaultSrc && !modelCache[defaultSrc]) {
-            if (!defaultModelEl.hasAttribute('auto-explode')) {
-                defaultModelEl.setAttribute('auto-explode', '');
-            }
             modelCache[defaultSrc] = defaultModelEl;
         }
 
         if (model && model.glb) {
-            // Cache tous les modèles
             Object.values(modelCache).forEach((el) => {
                 el.setAttribute('visible', 'false');
             });
 
-            // Crée le nouveau modèle une seule fois avec auto-explode
             if (!modelCache[model.glb]) {
                 const newEl = document.createElement('a-entity');
                 newEl.setAttribute('gltf-model', model.glb);
-                newEl.setAttribute('auto-explode', '');
 
                 const baseScale = defaultModelEl.getAttribute('scale');
                 const baseRot = defaultModelEl.getAttribute('rotation');
@@ -140,11 +120,9 @@ export function initQaMenu({ sceneEl }) {
                 modelCache[model.glb] = newEl;
             }
 
-            currentModelEl = modelCache[model.glb];
-            currentModelEl.setAttribute('visible', 'true');
+            modelCache[model.glb].setAttribute('visible', 'true');
         }
 
-        // Place le modèle à 1.1 m devant les yeux
         const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
         if (cam && cam.object3D) {
             const camPos = new window.THREE.Vector3();
@@ -180,7 +158,6 @@ export function initQaMenu({ sceneEl }) {
     const buttons = [
         { id: 'qa', label: 'Explore Q&A' },
         { id: 'models', label: 'Explore 3D Models' },
-        { id: 'exploded', label: 'Exploded View' },
         { id: 'home', label: 'Home' }
     ];
 
@@ -267,22 +244,6 @@ export function initQaMenu({ sceneEl }) {
             ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
             ctx.font = `400 26px ${font}`;
             wrapText(ctx, 'Select a model to display it in front of you.', centerX, 345, rightW - 40, 40);
-        } else if (activeTab === 'exploded') {
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = `900 46px ${font}`;
-            ctx.fillText('EXPLODED VIEW', centerX, 270);
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-            ctx.font = `400 26px ${font}`;
-            const activeEl = getActiveModelEl();
-            const isExp = activeEl?.components['auto-explode']?.isExploded;
-            wrapText(
-                ctx,
-                isExp ? 'Current model is exploded. Click again to reassemble.' : 'Current model is assembled. Click again to explode.',
-                centerX,
-                345,
-                rightW - 40,
-                40
-            );
         } else {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
             ctx.font = `700 32px ${font}`;
@@ -337,16 +298,6 @@ export function initQaMenu({ sceneEl }) {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
                     if (modelsPopup) modelsPopup.open();
-                } else if (b.id === 'exploded') {
-                    if (qaPopup) qaPopup.close();
-                    if (answerModal) answerModal.close();
-                    if (modelsPopup) modelsPopup.close();
-
-                    // Déclenche la vue éclatée UNIQUEMENT sur la voiture affichée devant toi
-                    const activeEl = getActiveModelEl();
-                    if (activeEl && activeEl.components && activeEl.components['auto-explode']) {
-                        activeEl.components['auto-explode'].toggle();
-                    }
                 } else {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
