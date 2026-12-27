@@ -4,7 +4,7 @@ import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
 import { initCatalog } from './catalog.js';
-import { initNetwork } from './network.js';
+import { initQaMenu } from './qaMenu.js';
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
@@ -89,17 +89,8 @@ if (btnArTop && sceneEl) {
 // Module Inspection
 const inspectApi = initInspect({ sceneEl, f1Root, f1Model, infoPanel, btnBack, debugText });
 
-// Module Constellation / Network Q&A derrière la F1
-initNetwork({
-    sceneEl,
-    jsonPath: 'data/f1.json',
-    onSelectNode: ({ type, text, index }) => {
-        if (debugText) {
-            const label = type === 'question' ? 'QUESTION' : 'REPONSE';
-            debugText.setAttribute('value', `${label} ${index + 1} : ${text}`);
-        }
-    }
-});
+// Menu Q&A style Void Runner (visuel seul pour l'instant)
+initQaMenu({ sceneEl });
 
 // Boutons toggle ajoutés directement dans le dock en bas
 createDockToggleButton({
