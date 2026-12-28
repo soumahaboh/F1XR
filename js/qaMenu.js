@@ -154,10 +154,13 @@ export function initQaMenu({ sceneEl }) {
     });
 
     let activeTab = 'home';
+    let isExploded = false;
 
+    // Bouton "EXPLODE VIEW" ajouté juste sous "EXPLORE 3D MODELS"
     const buttons = [
         { id: 'qa', label: 'Explore Q&A' },
         { id: 'models', label: 'Explore 3D Models' },
+        { id: 'explode', label: 'Explode View' },
         { id: 'home', label: 'Home' }
     ];
 
@@ -204,7 +207,8 @@ export function initQaMenu({ sceneEl }) {
 
         buttons.forEach((b, i) => {
             const y = startY + i * (btnH + gap);
-            const isActive = activeTab === b.id;
+            const isActive = (b.id === 'explode') ? isExploded : (activeTab === b.id);
+            const displayLabel = (b.id === 'explode' && isExploded) ? 'Assemble' : b.label;
 
             drawChamferedRect(ctx, btnX, y, btnW, btnH, 12);
             ctx.fillStyle = isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
@@ -216,7 +220,7 @@ export function initQaMenu({ sceneEl }) {
             ctx.fillStyle = '#ffffff';
             ctx.font = `700 24px ${font}`;
             ctx.textAlign = 'left';
-            ctx.fillText(b.label.toUpperCase(), btnX + 26, y + 46);
+            ctx.fillText(displayLabel.toUpperCase(), btnX + 26, y + 46);
 
             ctx.beginPath();
             ctx.arc(btnX + btnW - 34, y + btnH / 2, 11, 0, Math.PI * 2);
@@ -290,6 +294,18 @@ export function initQaMenu({ sceneEl }) {
         createHitZone(menuEntity, {
             x: btnX, y, w: btnW, h: btnH,
             onClick: () => {
+                if (b.id === 'explode') {
+                    const f1Model = document.getElementById('f1-model');
+                    const explodeComp = f1Model && f1Model.components ? f1Model.components['auto-explode'] : null;
+                    if (explodeComp) {
+                        isExploded = explodeComp.toggle();
+                    } else {
+                        console.warn('[EXPLODE VIEW] Composant auto-explode introuvable sur #f1-model');
+                    }
+                    render();
+                    return;
+                }
+
                 activeTab = b.id;
                 if (b.id === 'qa') {
                     if (qaPopup) qaPopup.open();
