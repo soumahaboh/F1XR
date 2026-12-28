@@ -1,4 +1,4 @@
-// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + noms normalisés sans zéros)
+// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + noms normalisés + barycentre centré)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
@@ -36,6 +36,7 @@ AFRAME.registerComponent('auto-explode', {
 
                 this.pieces = [];
                 const dejaAjoutes = new Set();
+                const sommeDelta = new THREE.Vector3(0, 0, 0);
 
                 mesh.traverse((child) => {
                     if (child === mesh || dejaAjoutes.has(child.uuid)) return;
@@ -46,19 +47,26 @@ AFRAME.registerComponent('auto-explode', {
                         const explodedJSON = new THREE.Vector3(...data.exploded);
                         const delta = new THREE.Vector3().subVectors(explodedJSON, originJSON);
 
-                        const startPos = child.position.clone();
-                        const endPos = startPos.clone().add(delta);
-
+                        sommeDelta.add(delta);
                         this.pieces.push({
                             mesh: child,
-                            origin: startPos,
-                            exploded: endPos
+                            origin: child.position.clone(),
+                            delta: delta
                         });
                         dejaAjoutes.add(child.uuid);
                     }
                 });
 
-                console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) unique(s) chargée(s).`);
+                // Recentre l'explosion pour éliminer tout glissement vers l'avant/arrière
+                if (this.pieces.length > 0) {
+                    const moyenneDelta = sommeDelta.divideScalar(this.pieces.length);
+                    for (const p of this.pieces) {
+                        p.delta.sub(moyenneDelta);
+                        p.exploded = p.origin.clone().add(p.delta);
+                    }
+                }
+
+                console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) centrée(s).`);
             } catch (err) {
                 console.error('[auto-explode] Erreur de chargement du JSON :', err);
             }
