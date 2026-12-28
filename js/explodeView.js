@@ -1,4 +1,4 @@
-// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + correspondance de noms)
+// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + déplacement relatif)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
@@ -29,31 +29,32 @@ AFRAME.registerComponent('auto-explode', {
                     mapPositions[normaliser(key)] = positions[key];
                 }
 
-                const exemplesGLB = [];
+                // Évite de déplacer deux fois le même objet
+                const dejaAjoutes = new Set();
+
                 mesh.traverse((child) => {
-                    if (child.isMesh) {
-                        if (exemplesGLB.length < 3) exemplesGLB.push(child.name);
+                    if (child === mesh || dejaAjoutes.has(child.uuid)) return;
 
-                        const data =
-                            positions[child.name] ||
-                            mapPositions[normaliser(child.name)] ||
-                            (child.parent && (positions[child.parent.name] || mapPositions[normaliser(child.parent.name)]));
+                    // On ne cherche que sur l'objet lui-même (pas de fallback collectif sur le parent)
+                    const data = positions[child.name] || mapPositions[normaliser(child.name)];
+                    if (data) {
+                        const originJSON = new THREE.Vector3(...data.origin);
+                        const explodedJSON = new THREE.Vector3(...data.exploded);
+                        const delta = new THREE.Vector3().subVectors(explodedJSON, originJSON);
 
-                        if (data) {
-                            this.pieces.push({
-                                mesh: child,
-                                origin: new THREE.Vector3(...data.origin),
-                                exploded: new THREE.Vector3(...data.exploded)
-                            });
-                        }
+                        const startPos = child.position.clone();
+                        const endPos = startPos.clone().add(delta);
+
+                        this.pieces.push({
+                            mesh: child,
+                            origin: startPos,
+                            exploded: endPos
+                        });
+                        dejaAjoutes.add(child.uuid);
                     }
                 });
 
-                console.log(`[auto-explode] Prêt (JSON mode éco Quest) ! ${this.pieces.length} pièce(s) chargée(s).`);
-                if (this.pieces.length === 0) {
-                    console.log('Exemples noms GLB :', exemplesGLB);
-                    console.log('Exemples clés JSON :', Object.keys(positions).slice(0, 3));
-                }
+                console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) unique(s) chargée(s).`);
             } catch (err) {
                 console.error('[auto-explode] Erreur de chargement du JSON :', err);
             }
@@ -69,7 +70,6 @@ AFRAME.registerComponent('auto-explode', {
     },
 
     tick: function (time, delta) {
-        // Zéro calcul CPU quand l'animation est à l'arrêt
         if (!this.isPlaying || this.pieces.length === 0) return;
 
         const step = (delta / 1000) * this.data.speed;
@@ -89,7 +89,6 @@ AFRAME.registerComponent('auto-explode', {
             p.mesh.position.lerpVectors(p.origin, p.exploded, t);
         }
 
-        // Coupure automatique dès qu'on atteint 0 ou 1
         if (this.progress === target) {
             this.isPlaying = false;
         }
