@@ -1,8 +1,8 @@
-// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + noms normalisés + barycentre centré)
+// js/explodeView.js — Version optimisée Meta Quest 3 (Sphère de Fibonacci directe en JS, zéro JSON)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
-        jsonUrl: { type: 'string', default: './data/positions.json' }
+        radius: { type: 'number', default: 1.2 } // Rayon de la sphère d'éclatement (en mètres)
     },
 
     init: function () {
@@ -11,65 +11,45 @@ AFRAME.registerComponent('auto-explode', {
         this.progress = 0; // 0 = assemblée, 1 = éclatée
         this.pieces = [];
 
-        this.el.addEventListener('model-loaded', async () => {
+        this.el.addEventListener('model-loaded', () => {
             const mesh = this.el.getObject3D('mesh');
             if (!mesh) return;
 
-            try {
-                const res = await fetch(this.data.jsonUrl);
-                if (!res.ok) throw new Error(`HTTP ${res.status} sur ${this.data.jsonUrl}`);
-                const positions = await res.json();
-
-                // Transforme "f1_2026_w17.001" et "f1_2026_w17_1" en "f12026w171"
-                const normaliser = (nom) => {
-                    if (!nom) return '';
-                    return nom
-                        .toLowerCase()
-                        .replace(/[\._]0+(\d+)$/, '$1') // .001 ou _001 -> 1
-                        .replace(/[^a-z0-9]/g, '');
-                };
-
-                const mapPositions = {};
-                for (const key in positions) {
-                    mapPositions[normaliser(key)] = positions[key];
+            // 1. Récupérer uniquement les vrais objets (meshes) de la voiture
+            const meshes = [];
+            mesh.traverse((child) => {
+                if (child.isMesh) {
+                    meshes.push(child);
                 }
+            });
 
-                this.pieces = [];
-                const dejaAjoutes = new Set();
-                const sommeDelta = new THREE.Vector3(0, 0, 0);
+            this.pieces = [];
+            const total = meshes.length;
+            const goldenAngle = 2.399963229728653; // Angle d'or en radians
 
-                mesh.traverse((child) => {
-                    if (child === mesh || dejaAjoutes.has(child.uuid)) return;
+            // 2. Calculer une direction sphérique 100 % uniforme (Sphère de Fibonacci)
+            meshes.forEach((child, i) => {
+                const yNorm = 1 - (i / Math.max(total - 1, 1)) * 2;
+                const r = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+                const theta = i * goldenAngle;
 
-                    const data = positions[child.name] || mapPositions[normaliser(child.name)];
-                    if (data) {
-                        const originJSON = new THREE.Vector3(...data.origin);
-                        const explodedJSON = new THREE.Vector3(...data.exploded);
-                        const delta = new THREE.Vector3().subVectors(explodedJSON, originJSON);
+                const dir = new THREE.Vector3(
+                    Math.cos(theta) * r,
+                    yNorm,
+                    Math.sin(theta) * r
+                ).normalize();
 
-                        sommeDelta.add(delta);
-                        this.pieces.push({
-                            mesh: child,
-                            origin: child.position.clone(),
-                            delta: delta
-                        });
-                        dejaAjoutes.add(child.uuid);
-                    }
+                const origin = child.position.clone();
+                const exploded = origin.clone().add(dir.multiplyScalar(this.data.radius));
+
+                this.pieces.push({
+                    mesh: child,
+                    origin: origin,
+                    exploded: exploded
                 });
+            });
 
-                // Recentre l'explosion pour éliminer tout glissement vers l'avant/arrière
-                if (this.pieces.length > 0) {
-                    const moyenneDelta = sommeDelta.divideScalar(this.pieces.length);
-                    for (const p of this.pieces) {
-                        p.delta.sub(moyenneDelta);
-                        p.exploded = p.origin.clone().add(p.delta);
-                    }
-                }
-
-                console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) centrée(s).`);
-            } catch (err) {
-                console.error('[auto-explode] Erreur de chargement du JSON :', err);
-            }
+            console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) en Sphère de Fibonacci.`);
         });
     },
 
@@ -82,6 +62,7 @@ AFRAME.registerComponent('auto-explode', {
     },
 
     tick: function (time, delta) {
+        // Zéro calcul CPU quand l'animation est à l'arrêt
         if (!this.isPlaying || this.pieces.length === 0) return;
 
         const step = (delta / 1000) * this.data.speed;
