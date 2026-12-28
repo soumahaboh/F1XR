@@ -1,4 +1,4 @@
-// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + déplacement relatif)
+// js/explodeView.js — Version optimisée Meta Quest 3 (JSON positions + noms normalisés sans zéros)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
@@ -20,22 +20,26 @@ AFRAME.registerComponent('auto-explode', {
                 if (!res.ok) throw new Error(`HTTP ${res.status} sur ${this.data.jsonUrl}`);
                 const positions = await res.json();
 
-                this.pieces = [];
-                const normaliser = (nom) => (nom || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                // Transforme "f1_2026_w17.001" et "f1_2026_w17_1" en "f12026w171"
+                const normaliser = (nom) => {
+                    if (!nom) return '';
+                    return nom
+                        .toLowerCase()
+                        .replace(/[\._]0+(\d+)$/, '$1') // .001 ou _001 -> 1
+                        .replace(/[^a-z0-9]/g, '');
+                };
 
-                // Table de correspondance insensible aux points / underscores
                 const mapPositions = {};
                 for (const key in positions) {
                     mapPositions[normaliser(key)] = positions[key];
                 }
 
-                // Évite de déplacer deux fois le même objet
+                this.pieces = [];
                 const dejaAjoutes = new Set();
 
                 mesh.traverse((child) => {
                     if (child === mesh || dejaAjoutes.has(child.uuid)) return;
 
-                    // On ne cherche que sur l'objet lui-même (pas de fallback collectif sur le parent)
                     const data = positions[child.name] || mapPositions[normaliser(child.name)];
                     if (data) {
                         const originJSON = new THREE.Vector3(...data.origin);
