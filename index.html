@@ -43,8 +43,8 @@
                     <!-- Ligne verticale vers l'étiquette -->
                     <a-entity line="start: 0 0 0; end: 0 0.45 0; color: #00f5ff"></a-entity>
 
-                    <!-- Panneau de texte flottant -->
-                    <a-entity position="0 0.62 0">
+                    <!-- Panneau de texte flottant (toujours face à la caméra) -->
+                    <a-entity position="0 0.62 0" face-camera>
                         <a-plane width="1.1" height="0.32" color="#05101a" opacity="0.88"></a-plane>
                         <a-text value="STEERING WHEEL" color="#00f5ff" align="center" width="1.8"
                             position="0 0.06 0.01"></a-text>
@@ -77,6 +77,19 @@
     </a-scene>
 
     <script>
+        // Force les étiquettes à toujours faire face à l'utilisateur
+        AFRAME.registerComponent('face-camera', {
+            init: function () {
+                this.camPos = new THREE.Vector3();
+            },
+            tick: function () {
+                const cam = this.el.sceneEl.camera;
+                if (!cam) return;
+                cam.getWorldPosition(this.camPos);
+                this.el.object3D.lookAt(this.camPos);
+            }
+        });
+
         // Fonction globale simple pour basculer entre les deux vues (zéro lag)
         window.setVueEclatee = function (active) {
             const assemblee = document.getElementById('f1-assemblee');
