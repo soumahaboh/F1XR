@@ -1,8 +1,8 @@
-// js/explodeView.js — Version optimisée Meta Quest 3 (Sphère de Fibonacci directe en JS, zéro JSON)
+// js/explodeView.js — Algorithme radial par boîte englobante (Bounding Box)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
-        radius: { type: 'number', default: 1.2 } // Rayon de la sphère d'éclatement (en mètres)
+        factor: { type: 'number', default: 0.8 } // Coefficient d'écartement (0.5 = +50%, 1.0 = x2)
     },
 
     init: function () {
@@ -15,41 +15,52 @@ AFRAME.registerComponent('auto-explode', {
             const mesh = this.el.getObject3D('mesh');
             if (!mesh) return;
 
-            // 1. Récupérer uniquement les vrais objets (meshes) de la voiture
-            const meshes = [];
-            mesh.traverse((child) => {
-                if (child.isMesh) {
-                    meshes.push(child);
-                }
-            });
+            mesh.updateMatrixWorld(true);
+
+            // 1. Créer la boîte virtuelle autour de la F1 et trouver son centre
+            const boxF1 = new THREE.Box3().setFromObject(mesh);
+            const centreF1 = new THREE.Vector3();
+            boxF1.getCenter(centreF1);
+
+            // 2. Récupérer les pièces de premier niveau (pour éviter les doubles déplacements)
+            let targets = mesh.children.filter((c) => c.type === 'Mesh' || c.type === 'Group');
+            if (targets.length === 1 && targets[0].children.length > 1) {
+                targets = targets[0].children;
+            }
 
             this.pieces = [];
-            const total = meshes.length;
-            const goldenAngle = 2.399963229728653; // Angle d'or en radians
 
-            // 2. Calculer une direction sphérique 100 % uniforme (Sphère de Fibonacci)
-            meshes.forEach((child, i) => {
-                const yNorm = 1 - (i / Math.max(total - 1, 1)) * 2;
-                const r = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
-                const theta = i * goldenAngle;
+            targets.forEach((child) => {
+                // Vrai centre géométrique de la pièce dans l'espace monde
+                const boxPiece = new THREE.Box3().setFromObject(child);
+                if (boxPiece.isEmpty()) return;
 
-                const dir = new THREE.Vector3(
-                    Math.cos(theta) * r,
-                    yNorm,
-                    Math.sin(theta) * r
-                ).normalize();
+                const centrePiece = new THREE.Vector3();
+                boxPiece.getCenter(centrePiece);
 
-                const origin = child.position.clone();
-                const exploded = origin.clone().add(dir.multiplyScalar(this.data.radius));
+                // Vecteur radial : Centre de la F1 -> Centre de la pièce
+                const vecteurWorld = new THREE.Vector3().subVectors(centrePiece, centreF1);
+                if (vecteurWorld.lengthSq() < 0.00001) return;
+
+                // Déplacement cible = vecteur * coefficient d'écartement
+                const deplacementWorld = vecteurWorld.multiplyScalar(this.data.factor);
+
+                // Convertir la nouvelle position monde dans le repère local du parent de la pièce
+                const parent = child.parent;
+                const posActuelleWorld = new THREE.Vector3();
+                child.getWorldPosition(posActuelleWorld);
+
+                const posCibleWorld = posActuelleWorld.clone().add(deplacementWorld);
+                const posCibleLocal = parent.worldToLocal(posCibleWorld.clone());
 
                 this.pieces.push({
                     mesh: child,
-                    origin: origin,
-                    exploded: exploded
+                    origin: child.position.clone(),
+                    exploded: posCibleLocal
                 });
             });
 
-            console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) en Sphère de Fibonacci.`);
+            console.log(`[auto-explode] Prêt (Bounding Box) ! ${this.pieces.length} pièce(s) calibrée(s).`);
         });
     },
 
@@ -62,17 +73,14 @@ AFRAME.registerComponent('auto-explode', {
     },
 
     tick: function (time, delta) {
-        // Zéro calcul CPU quand l'animation est à l'arrêt
         if (!this.isPlaying || this.pieces.length === 0) return;
 
         const step = (delta / 1000) * this.data.speed;
         const target = this.isExploded ? 1 : 0;
 
-        if (this.isExploded) {
-            this.progress = Math.min(1, this.progress + step);
-        } else {
-            this.progress = Math.max(0, this.progress - step);
-        }
+        this.progress = this.isExploded
+            ? Math.min(1, this.progress + step)
+            : Math.max(0, this.progress - step);
 
         // Interpolation fluide (ease in-out)
         const t = this.progress * this.progress * (3 - 2 * this.progress);
