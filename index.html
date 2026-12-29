@@ -34,7 +34,25 @@
         <!-- Modèle F1 (conteneur commun qui garde la rotation auto) -->
         <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12">
             <!-- Voiture assemblée (visible au démarrage) -->
-            <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
+            <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true">
+                <!-- Test d'annotation : Steering Wheel -->
+                <a-entity id="ann-steering-wheel" position="0.0137 0.5723 0.568">
+                    <!-- Petit point cyan sur le volant -->
+                    <a-sphere radius="0.03" color="#00f5ff"></a-sphere>
+
+                    <!-- Ligne verticale vers l'étiquette -->
+                    <a-entity line="start: 0 0 0; end: 0 0.45 0; color: #00f5ff"></a-entity>
+
+                    <!-- Panneau de texte flottant -->
+                    <a-entity position="0 0.62 0">
+                        <a-plane width="1.1" height="0.32" color="#05101a" opacity="0.88"></a-plane>
+                        <a-text value="STEERING WHEEL" color="#00f5ff" align="center" width="1.8"
+                            position="0 0.06 0.01"></a-text>
+                        <a-text value="Carbon fiber wheel with telemetry display & paddle shifters." color="#e0ffff"
+                            align="center" width="1.0" wrap-count="28" position="0 -0.05 0.01"></a-text>
+                    </a-entity>
+                </a-entity>
+            </a-entity>
             <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
             <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
         </a-entity>
