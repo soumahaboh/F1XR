@@ -1,8 +1,8 @@
-// js/explodeView.js — Algorithme radial par boîte englobante (Bounding Box)
+// js/explodeView.js — Algorithme radial par boîte englobante (chaque mesh individuel)
 AFRAME.registerComponent('auto-explode', {
     schema: {
         speed: { type: 'number', default: 1.0 },
-        factor: { type: 'number', default: 0.8 } // Coefficient d'écartement (0.5 = +50%, 1.0 = x2)
+        factor: { type: 'number', default: 2.2 } // Distance d'éclatement augmentée (ajuste selon ton goût : 1.5, 2.2, 3.0...)
     },
 
     init: function () {
@@ -17,21 +17,23 @@ AFRAME.registerComponent('auto-explode', {
 
             mesh.updateMatrixWorld(true);
 
-            // 1. Créer la boîte virtuelle autour de la F1 et trouver son centre
+            // 1. Boîte virtuelle globale autour de la F1
             const boxF1 = new THREE.Box3().setFromObject(mesh);
             const centreF1 = new THREE.Vector3();
             boxF1.getCenter(centreF1);
 
-            // 2. Récupérer les pièces de premier niveau (pour éviter les doubles déplacements)
-            let targets = mesh.children.filter((c) => c.type === 'Mesh' || c.type === 'Group');
-            if (targets.length === 1 && targets[0].children.length > 1) {
-                targets = targets[0].children;
-            }
+            // 2. Récupérer TOUS les meshes individuels (même imbriqués dans des groupes)
+            const meshes = [];
+            mesh.traverse((child) => {
+                if (child.isMesh) {
+                    meshes.push(child);
+                }
+            });
 
             this.pieces = [];
 
-            targets.forEach((child) => {
-                // Vrai centre géométrique de la pièce dans l'espace monde
+            meshes.forEach((child) => {
+                // Vrai centre géométrique de cette pièce précise
                 const boxPiece = new THREE.Box3().setFromObject(child);
                 if (boxPiece.isEmpty()) return;
 
@@ -42,10 +44,10 @@ AFRAME.registerComponent('auto-explode', {
                 const vecteurWorld = new THREE.Vector3().subVectors(centrePiece, centreF1);
                 if (vecteurWorld.lengthSq() < 0.00001) return;
 
-                // Déplacement cible = vecteur * coefficient d'écartement
+                // Déplacement cible amplifié par le coefficient d'écartement
                 const deplacementWorld = vecteurWorld.multiplyScalar(this.data.factor);
 
-                // Convertir la nouvelle position monde dans le repère local du parent de la pièce
+                // Conversion dans le repère local du parent de la pièce
                 const parent = child.parent;
                 const posActuelleWorld = new THREE.Vector3();
                 child.getWorldPosition(posActuelleWorld);
@@ -60,7 +62,7 @@ AFRAME.registerComponent('auto-explode', {
                 });
             });
 
-            console.log(`[auto-explode] Prêt (Bounding Box) ! ${this.pieces.length} pièce(s) calibrée(s).`);
+            console.log(`[auto-explode] Prêt ! ${this.pieces.length} pièce(s) individuelle(s) calibrée(s).`);
         });
     },
 
