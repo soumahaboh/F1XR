@@ -9,6 +9,7 @@
     <script src="js/showcase.js"></script>
     <script src="js/uiPanel.js?v=4"></script>
     <script src="js/annotations.js?v=1"></script>
+    <script src="js/interaction.js?v=1"></script>
 </head>
 
 <body>
@@ -32,8 +33,8 @@
         <a-light type="ambient" intensity="1.2"></a-light>
         <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
 
-        <!-- Modèle F1 (conteneur commun qui garde la rotation auto) -->
-        <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12">
+        <!-- Modèle F1 (conteneur commun avec rotation auto + Grip/Zoom) -->
+        <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
             <!-- Voiture assemblée (visible au démarrage, les annotations sont injectées ici) -->
             <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
             <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
