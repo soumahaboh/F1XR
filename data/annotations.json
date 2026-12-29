@@ -1,0 +1,72 @@
+[
+    {
+        "id": "steering-wheel",
+        "label": "STEERING WHEEL",
+        "description": "Carbon fiber wheel with telemetry display & paddle shifters.",
+        "position": "0.0137 0.5723 0.568",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "front-wing",
+        "label": "FRONT WING",
+        "description": "Multi-element aerodynamic wing generating front downforce.",
+        "position": "-0.2782 0.1813 2.572",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "halo",
+        "label": "HALO",
+        "description": "Titanium safety structure protecting the driver's head.",
+        "position": "0.0127 0.8871 0.6157",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "sidepod",
+        "label": "SIDEPOD",
+        "description": "Lateral air intakes feeding cooling radiators and channeling airflow.",
+        "position": "-0.6595 0.588 -0.0683",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "engine-cover",
+        "label": "ENGINE COVER",
+        "description": "Carbon bodywork enclosing the hybrid power unit and airbox.",
+        "position": "-0.1295 0.7987 -0.9302",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "diffuser",
+        "label": "DIFFUSER",
+        "description": "Rear underfloor tunnels accelerating airflow to create suction grip.",
+        "position": "0.0206 0.2016 -1.9",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "rear-wing",
+        "label": "REAR WING",
+        "description": "High-mounted wing balancing rear downforce and drag reduction.",
+        "position": "0.2696 0.8145 -2.187",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "exhaust",
+        "label": "EXHAUST",
+        "description": "Central tailpipe venting turbocharger exhaust gases at the rear.",
+        "position": "0.0282 0.5342 -2.122",
+        "lineHeight": 0.45
+    },
+    {
+        "id": "cockpit",
+        "label": "COCKPIT",
+        "description": "Survival cell housing the custom-molded seat and 6-point harness.",
+        "position": "-0.149 0.1823 0.4382",
+        "lineHeight": 0.55
+    },
+    {
+        "id": "front-left-tire",
+        "label": "FRONT LEFT TIRE",
+        "description": "High-grip racing slick tire with integrated wheel fairing.",
+        "position": "0.9019 0.6517 1.68",
+        "lineHeight": 0.45
+    }
+]
