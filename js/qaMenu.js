@@ -94,7 +94,7 @@ export function initQaMenu({ sceneEl }) {
 
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
-        const defaultModelEl = document.getElementById('f1-model');
+        const defaultModelEl = document.getElementById('f1-assemblee');
         if (!root || !defaultModelEl) return;
 
         const defaultSrc = defaultModelEl.getAttribute('gltf-model');
@@ -156,7 +156,6 @@ export function initQaMenu({ sceneEl }) {
     let activeTab = 'home';
     let isExploded = false;
 
-    // Bouton "EXPLODE VIEW" ajouté juste sous "EXPLORE 3D MODELS"
     const buttons = [
         { id: 'qa', label: 'Explore Q&A' },
         { id: 'models', label: 'Explore 3D Models' },
@@ -295,12 +294,14 @@ export function initQaMenu({ sceneEl }) {
             x: btnX, y, w: btnW, h: btnH,
             onClick: () => {
                 if (b.id === 'explode') {
-                    const f1Model = document.getElementById('f1-model');
-                    const explodeComp = f1Model && f1Model.components ? f1Model.components['auto-explode'] : null;
-                    if (explodeComp) {
-                        isExploded = explodeComp.toggle();
+                    isExploded = !isExploded;
+                    if (typeof window.setVueEclatee === 'function') {
+                        window.setVueEclatee(isExploded);
                     } else {
-                        console.warn('[EXPLODE VIEW] Composant auto-explode introuvable sur #f1-model');
+                        const assemblee = document.getElementById('f1-assemblee');
+                        const eclatee = document.getElementById('f1-eclatee');
+                        if (assemblee) assemblee.setAttribute('visible', !isExploded);
+                        if (eclatee) eclatee.setAttribute('visible', isExploded);
                     }
                     render();
                     return;

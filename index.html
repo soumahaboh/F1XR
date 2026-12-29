@@ -7,7 +7,6 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <script src="js/showcase.js"></script>
-    <script src="js/explodeView.js?v=14"></script>
     <script src="js/uiPanel.js?v=4"></script>
 </head>
 
@@ -18,9 +17,10 @@
         renderer="alpha: true; antialias: false; precision: mediump;" cursor="rayOrigin: mouse"
         raycaster="objects: .cliquable">
 
-        <!-- Préchargement unique en mémoire -->
+        <!-- Préchargement unique en mémoire des deux modèles -->
         <a-assets timeout="30000">
-            <a-asset-item id="f1-exploded-asset" src="f1.glb"></a-asset-item>
+            <a-asset-item id="f1-assemblee-asset" src="f1.glb"></a-asset-item>
+            <a-asset-item id="f1-eclatee-asset" src="f1_eclatee.glb"></a-asset-item>
         </a-assets>
 
         <!-- Voile d'assombrissement du passthrough -->
@@ -31,9 +31,12 @@
         <a-light type="ambient" intensity="1.2"></a-light>
         <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
 
-        <!-- Modèle F1 -->
+        <!-- Modèle F1 (conteneur commun qui garde la rotation auto) -->
         <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12">
-            <a-entity id="f1-model" gltf-model="#f1-exploded-asset" auto-explode="speed: 1.0"></a-entity>
+            <!-- Voiture assemblée (visible au démarrage) -->
+            <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
+            <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
+            <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
         </a-entity>
 
         <!-- Panneau d'informations style Cosmic XR -->
@@ -42,8 +45,8 @@
         <!-- Ancien dock masqué définitivement -->
         <a-entity id="main-dock" visible="false" position="0 0.50 -0.88" rotation="-22 0 0">
             <a-entity dock-bg position="0 0 -0.005"></a-entity>
-            <a-entity id="btn-explode" position="-0.48 0 0" dock-button="label: Vue eclatee; highlight: true"
-                explode-button="target: #f1-model"></a-entity>
+            <a-entity id="btn-explode" position="-0.48 0 0"
+                dock-button="label: Vue eclatee; highlight: true"></a-entity>
             <a-entity id="btn-info" position="-0.24 0 0" dock-button="label: Infos"></a-entity>
             <a-entity id="btn-back" position="0 0 0" dock-button="label: Retour"></a-entity>
             <a-entity id="btn-menu" position="0.24 0 0" dock-button="label: Menu"></a-entity>
@@ -55,6 +58,17 @@
         <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
     </a-scene>
 
+    <script>
+        // Fonction globale simple pour basculer entre les deux vues (zéro lag)
+        window.setVueEclatee = function (active) {
+            const assemblee = document.getElementById('f1-assemblee');
+            const eclatee = document.getElementById('f1-eclatee');
+            if (!assemblee || !eclatee) return;
+
+            assemblee.setAttribute('visible', !active);
+            eclatee.setAttribute('visible', active);
+        };
+    </script>
     <script type="module" src="js/main.js?v=4"></script>
 </body>
 

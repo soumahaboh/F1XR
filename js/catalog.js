@@ -1,8 +1,9 @@
+
 // js/catalog.js : Grille flottante de miniatures 3D en rotation (sans cardView)
 
 export function initCatalog() {
     const sceneEl = document.querySelector('a-scene');
-    const f1ModelEl = document.getElementById('f1-model');
+    const f1ModelEl = document.getElementById('f1-assemblee');
     if (!sceneEl || !f1ModelEl) return;
 
     const THREE = AFRAME.THREE;
