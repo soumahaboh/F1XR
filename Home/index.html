@@ -9,6 +9,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <!-- Composants F1XR chargés dans la même scène -->
+    <script src="../F1XR/js/showcase.js"></script>
+    <script src="../F1XR/js/uiPanel.js?v=4"></script>
+    <script src="../F1XR/js/annotations.js?v=1"></script>
+    <script src="../F1XR/js/interaction.js?v=8"></script>
     <style>
         html,
         body {
@@ -45,12 +50,33 @@
         renderer="alpha: true; antialias: false; precision: mediump;" cursor="rayOrigin: mouse"
         raycaster="objects: .cliquable">
 
+        <!-- Préchargement unique des modèles F1 -->
+        <a-assets timeout="30000">
+            <a-asset-item id="f1-assemblee-asset" src="../F1XR/f1.glb"></a-asset-item>
+            <a-asset-item id="f1-eclatee-asset" src="../F1XR/f1_eclatee.glb"></a-asset-item>
+        </a-assets>
+
         <!-- Voile d'assombrissement du passthrough -->
         <a-sphere id="dim-sphere" radius="12"
             material="color: #000000; opacity: 0.95; transparent: true; side: back; depthWrite: false; shader: flat;"></a-sphere>
 
         <!-- Lumières -->
         <a-light type="ambient" intensity="1.2"></a-light>
+        <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
+
+        <!-- Conteneur des modules (F1XR, puis futurs ADN, ARN...) -->
+        <a-entity id="module-container" visible="false">
+            <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
+                <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
+                    scale="0.1 0.1 0.1"
+                    material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
+                    visible="false"></a-ring>
+                <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
+                <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
+            </a-entity>
+            <a-entity id="info-panel" visible="false" position="0.78 1.02 -1.0" rotation="0 -18 0"
+                glass-panel></a-entity>
+        </a-entity>
 
         <!-- Contrôleurs Meta Quest 3 -->
         <a-entity id="hand-right" laser-controls="hand: right" raycaster="objects: .cliquable"></a-entity>
@@ -63,11 +89,81 @@
             raycaster="objects: .cliquable"></a-entity>
     </a-scene>
 
+    <script>
+        let isTransitioning = false;
+        let currentVueEclatee = false;
+
+        window.setVueEclatee = function (active) {
+            const assemblee = document.getElementById('f1-assemblee');
+            const eclatee = document.getElementById('f1-eclatee');
+            const pulse = document.getElementById('explode-pulse');
+            if (!assemblee || !eclatee) return;
+
+            if (isTransitioning || active === currentVueEclatee) return;
+            isTransitioning = true;
+            currentVueEclatee = active;
+
+            const outgoing = active ? assemblee : eclatee;
+            const incoming = active ? eclatee : assemblee;
+
+            if (pulse) {
+                pulse.setAttribute('visible', true);
+                pulse.setAttribute('scale', '0.5 0.5 0.5');
+                pulse.setAttribute('material', 'opacity', 0.85);
+                pulse.setAttribute('animation__scale', {
+                    property: 'scale',
+                    to: '5.5 5.5 5.5',
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+                pulse.setAttribute('animation__fade', {
+                    property: 'material.opacity',
+                    to: 0,
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+            }
+
+            outgoing.setAttribute('animation__out', {
+                property: 'scale',
+                to: '0.88 0.88 0.88',
+                dur: 180,
+                easing: 'easeInQuad'
+            });
+
+            setTimeout(() => {
+                outgoing.setAttribute('visible', false);
+                outgoing.setAttribute('scale', '1 1 1');
+                outgoing.removeAttribute('animation__out');
+
+                incoming.setAttribute('scale', '0.88 0.88 0.88');
+                incoming.setAttribute('visible', true);
+                incoming.setAttribute('animation__in', {
+                    property: 'scale',
+                    to: '1 1 1',
+                    dur: 340,
+                    easing: 'easeOutBack'
+                });
+
+                setTimeout(() => {
+                    incoming.removeAttribute('animation__in');
+                    if (pulse) {
+                        pulse.setAttribute('visible', false);
+                        pulse.removeAttribute('animation__scale');
+                        pulse.removeAttribute('animation__fade');
+                    }
+                    isTransitioning = false;
+                }, 360);
+            }, 180);
+        };
+    </script>
+
     <script type="module">
-        import { initHubMenu } from './js/hubMenu.js?v=4';
+        import { initHubMenu } from './js/hubMenu.js?v=5';
 
         const sceneEl = document.querySelector('a-scene');
         const btnAr = document.getElementById('btn-ar');
+        let f1Loaded = false;
 
         if (btnAr && sceneEl) {
             btnAr.addEventListener('click', () => {
@@ -78,10 +174,20 @@
         function start() {
             initHubMenu({
                 sceneEl,
-                onSelectItem: (item) => {
-                    if (item && item.url) {
-                        window.location.href = item.url;
+                onSelectItem: async (item) => {
+                    if (!item || !item.url) return;
+
+                    // Si c'est la F1, on l'affiche dans la même scène (zéro coupure de passthrough)
+                    if (item.url.includes('F1XR')) {
+                        if (!f1Loaded) {
+                            f1Loaded = true;
+                            await import('../F1XR/js/main.js?v=10');
+                        }
+                        return;
                     }
+
+                    // Fallback pour les futurs modules non encore intégrés en SPA
+                    window.location.href = item.url;
                 }
             });
         }

@@ -1,6 +1,8 @@
 // Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
+// Préparé pour fonctionner en page unique (SPA) : appelle les modules (F1XR, ADN, ARN...) sans couper le passthrough.
 
 import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js?v=1';
+
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
     const boxRatio = w / h;
@@ -79,6 +81,15 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
     menuEntity.setAttribute('position', '0 1.28 -1.65');
     sceneEl.appendChild(menuEntity);
 
+    // Conteneur unique où seront affichées les fenêtres des modules (F1XR, ADN, ARN...)
+    let moduleContainer = document.getElementById('module-container');
+    if (!moduleContainer) {
+        moduleContainer = document.createElement('a-entity');
+        moduleContainer.setAttribute('id', 'module-container');
+        moduleContainer.setAttribute('visible', 'false');
+        sceneEl.appendChild(moduleContainer);
+    }
+
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
@@ -101,6 +112,8 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
     let hoveredIndex = -1;
     let exitHovered = false;
     let hitZones = [];
+    let isOpen = true;
+    let activeModuleItem = null;
 
     function refreshRaycasters() {
         ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
@@ -109,6 +122,17 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
                 h.components.raycaster.refreshObjects();
             }
         });
+    }
+
+    function setHitZonesActive(active) {
+        hitZones.forEach((hz) => {
+            if (active) {
+                hz.classList.add('cliquable');
+            } else {
+                hz.classList.remove('cliquable');
+            }
+        });
+        refreshRaycasters();
     }
 
     function createHitPlane(x, y, w, h, onEnter, onLeave, onClick) {
@@ -122,7 +146,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         btn.setAttribute('height', worldH);
         btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
         btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-        btn.classList.add('cliquable');
+        if (isOpen) btn.classList.add('cliquable');
 
         btn.addEventListener('mouseenter', onEnter);
         btn.addEventListener('mouseleave', onLeave);
@@ -130,6 +154,28 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
 
         menuEntity.appendChild(btn);
         hitZones.push(btn);
+    }
+
+    function openModule(item) {
+        activeModuleItem = item;
+        close();
+        moduleContainer.setAttribute('visible', 'true');
+
+        // Notifie la page principale pour charger/afficher la fenêtre demandée (F1XR, ADN, ARN...)
+        if (typeof onSelectItem === 'function') {
+            onSelectItem(item, moduleContainer);
+        }
+        window.dispatchEvent(new CustomEvent('hub:open-module', {
+            detail: { item, container: moduleContainer }
+        }));
+    }
+
+    function returnHome() {
+        activeModuleItem = null;
+        moduleContainer.setAttribute('visible', 'false');
+        dimLevel = getPassthroughLevel(dimLevel);
+        applyPassthroughLevel(dimLevel);
+        open();
     }
 
     function updateHitZones() {
@@ -154,7 +200,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
                 x, clippedTop, cellW, visibleH,
                 () => { hoveredIndex = index; render(); },
                 () => { if (hoveredIndex === index) { hoveredIndex = -1; render(); } },
-                () => { if (typeof onSelectItem === 'function') onSelectItem(item); }
+                () => { openModule(item); }
             );
         });
 
@@ -397,8 +443,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
             const ctrl = document.getElementById(id);
             if (!ctrl) return;
             ctrl.addEventListener('thumbstickmoved', (evt) => {
-                if (menuEntity.getAttribute('visible') === 'false') return;
-                if (maxScrollY <= 0) return;
+                if (!isOpen || maxScrollY <= 0) return;
 
                 const axisY = evt.detail.y;
                 if (Math.abs(axisY) < 0.15) return;
@@ -410,21 +455,35 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         });
     }
 
+    function open() {
+        isOpen = true;
+        menuEntity.setAttribute('visible', 'true');
+        render();
+        setHitZonesActive(true);
+    }
+
+    function close() {
+        isOpen = false;
+        hoveredIndex = -1;
+        exitHovered = false;
+        sliderHovered = false;
+        menuEntity.setAttribute('visible', 'false');
+        setHitZonesActive(false);
+    }
+
+    // Permet à n'importe quel module (F1XR, ADN, ARN...) de revenir au menu Home sans recharger la page
+    window.addEventListener('hub:return-home', returnHome);
+
     bindJoystickScroll();
     loadCatalog();
 
     return {
         el: menuEntity,
-        open: () => {
-            menuEntity.setAttribute('visible', 'true');
-            render();
-            updateHitZones();
-        },
-        close: () => {
-            hoveredIndex = -1;
-            exitHovered = false;
-            sliderHovered = false;
-            menuEntity.setAttribute('visible', 'false');
-        }
+        moduleContainer,
+        open,
+        close,
+        openModule,
+        returnHome,
+        getActiveModule: () => activeModuleItem
     };
 }
