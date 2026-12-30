@@ -1,10 +1,11 @@
-// Composant Grip + Zoom (Manettes) & Pincement précis (Hand Tracking) + A (rotation) + X (Reset View)
+// Composant Grip + Zoom (Manettes) & Pincement + Zoom + Rotation (Hand Tracking) + A (rotation) + X (Reset View)
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
         maxScale: { type: 'number', default: 0.6 },
         zoomSpeed: { type: 'number', default: 0.25 },
-        defaultSpeed: { type: 'number', default: 12 }
+        defaultSpeed: { type: 'number', default: 12 },
+        handRotateSpeed: { type: 'number', default: 2.2 }
     },
 
     init: function () {
@@ -17,11 +18,11 @@ AFRAME.registerComponent('xr-manipulate', {
         this.initialQuat = this.el.object3D.quaternion.clone();
         this.initialScaleVec = this.el.object3D.scale.clone();
 
-        // Suivi séparé : manettes et mains nues
         this.activeHands = [];
-        this.pinchPositions = new Map(); // handEl -> THREE.Vector3 (position réelle du pincement)
+        this.pinchPositions = new Map();
         this.initialDist = 0;
         this.initialScale = this.el.object3D.scale.x;
+        this.prevPinchAngleY = null;
 
         this.grabber = null;
         this.isPinchGrab = false;
@@ -52,7 +53,7 @@ AFRAME.registerComponent('xr-manipulate', {
             hand.addEventListener('thumbstickmoved', this.onThumbstick);
         });
 
-        // 2. Hand Tracking (écoute la vraie position 3D du pincement)
+        // 2. Hand Tracking
         [this.rightTracking, this.leftTracking].forEach(hand => {
             if (!hand) return;
             hand.addEventListener('pinchstarted', this.onPinchStart);
@@ -71,6 +72,7 @@ AFRAME.registerComponent('xr-manipulate', {
             this.activeHands = [];
             this.pinchPositions.clear();
             this.grabber = null;
+            this.prevPinchAngleY = null;
             this.el.object3D.position.copy(this.initialPos);
             this.el.object3D.quaternion.copy(this.initialQuat);
             this.el.object3D.scale.copy(this.initialScaleVec);
@@ -168,10 +170,13 @@ AFRAME.registerComponent('xr-manipulate', {
         if (this.pinchPositions.size === 1) {
             this.grabber = hand;
             this.prevHandPos.copy(pos);
+            this.prevPinchAngleY = null;
         } else if (this.pinchPositions.size === 2) {
             const pts = Array.from(this.pinchPositions.values());
             this.initialDist = Math.max(0.01, pts[0].distanceTo(pts[1]));
             this.initialScale = this.el.object3D.scale.x;
+            // Angle initial entre les deux mains (pour la rotation façon volant)
+            this.prevPinchAngleY = Math.atan2(pts[1].z - pts[0].z, pts[1].x - pts[0].x);
         }
     },
 
@@ -189,6 +194,7 @@ AFRAME.registerComponent('xr-manipulate', {
     onPinchEnd: function (evt) {
         const hand = evt.target;
         this.pinchPositions.delete(hand);
+        this.prevPinchAngleY = null;
 
         if (this.pinchPositions.size === 1) {
             const [remainingHand, remainingPos] = this.pinchPositions.entries().next().value;
@@ -222,6 +228,7 @@ AFRAME.registerComponent('xr-manipulate', {
         if (this.isPinchGrab && this.pinchPositions.size > 0) {
             if (this.pinchPositions.size === 2) {
                 const pts = Array.from(this.pinchPositions.values());
+                // Zoom
                 const dist = pts[0].distanceTo(pts[1]);
                 const ratio = dist / this.initialDist;
                 const next = THREE.MathUtils.clamp(
@@ -230,11 +237,23 @@ AFRAME.registerComponent('xr-manipulate', {
                     this.data.maxScale
                 );
                 this.el.object3D.scale.set(next, next, next);
+
+                // Rotation sur l'axe Y façon plateau/volant
+                const currAngleY = Math.atan2(pts[1].z - pts[0].z, pts[1].x - pts[0].x);
+                if (this.prevPinchAngleY !== null) {
+                    let deltaAngle = currAngleY - this.prevPinchAngleY;
+                    if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
+                    if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
+                    this.el.object3D.rotation.y -= deltaAngle;
+                }
+                this.prevPinchAngleY = currAngleY;
             } else if (this.pinchPositions.size === 1 && this.grabber) {
                 const curr = this.pinchPositions.get(this.grabber);
                 if (curr) {
                     this.deltaPos.subVectors(curr, this.prevHandPos);
                     this.el.object3D.position.add(this.deltaPos);
+                    // Légère rotation horizontale en même temps si on glisse la main
+                    this.el.object3D.rotation.y += this.deltaPos.x * this.data.handRotateSpeed;
                     this.prevHandPos.copy(curr);
                 }
             }
