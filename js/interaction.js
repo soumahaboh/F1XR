@@ -1,4 +1,4 @@
-// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation)
+// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation) + Reset View
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
@@ -32,10 +32,6 @@ AFRAME.registerComponent('xr-manipulate', {
 
         // Joystick zoom
         this.thumbstickY = 0;
-
-        // Gestion simple / double appui sur A
-        this.lastAPress = 0;
-        this.doublePressDelay = 350; // ms
 
         this.onGripDown = this.onGripDown.bind(this);
         this.onGripUp = this.onGripUp.bind(this);
@@ -79,19 +75,9 @@ AFRAME.registerComponent('xr-manipulate', {
     },
 
     onAButtonDown: function () {
-        const now = performance.now();
-        if (now - this.lastAPress < this.doublePressDelay) {
-            // Double appui sur A : coupe la rotation
-            if (this.el.hasAttribute('auto-rotate')) {
-                this.el.setAttribute('auto-rotate', 'speed: 0');
-            }
-            this.lastAPress = 0;
-        } else {
-            // Simple appui sur A : active / relance la rotation douce
-            if (this.el.hasAttribute('auto-rotate')) {
-                this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
-            }
-            this.lastAPress = now;
+        // Simple appui sur A : relance la rotation douce
+        if (this.el.hasAttribute('auto-rotate')) {
+            this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
         }
     },
 
@@ -111,7 +97,6 @@ AFRAME.registerComponent('xr-manipulate', {
             this.grabber.object3D.getWorldPosition(this.prevHandPos);
             this.grabber.object3D.getWorldQuaternion(this.prevHandQuat);
         } else if (this.activeHands.length === 2) {
-            // Mode zoom à deux mains
             const p1 = new THREE.Vector3();
             const p2 = new THREE.Vector3();
             this.activeHands[0].object3D.getWorldPosition(p1);
@@ -126,7 +111,6 @@ AFRAME.registerComponent('xr-manipulate', {
         this.activeHands = this.activeHands.filter(h => h !== hand);
 
         if (this.activeHands.length === 1) {
-            // Repasse en mode 1 main sur celle qui reste
             this.grabber = this.activeHands[0];
             this.grabber.object3D.getWorldPosition(this.prevHandPos);
             this.grabber.object3D.getWorldQuaternion(this.prevHandQuat);
