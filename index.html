@@ -35,6 +35,12 @@
 
         <!-- Modèle F1 (conteneur commun avec rotation auto + Grip/Zoom) -->
         <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
+            <!-- Anneau lumineux de transition (caché au repos) -->
+            <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
+                scale="0.1 0.1 0.1"
+                material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
+                visible="false"></a-ring>
+
             <!-- Voiture assemblée (visible au démarrage, les annotations sont injectées ici) -->
             <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
             <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
@@ -61,14 +67,76 @@
     </a-scene>
 
     <script>
-        // Fonction globale simple pour basculer entre les deux vues (zéro lag)
+        let isTransitioning = false;
+        let currentVueEclatee = false;
+
+        // Animation fluide avec impulsion lumineuse entre vue assemblée et vue éclatée
         window.setVueEclatee = function (active) {
             const assemblee = document.getElementById('f1-assemblee');
             const eclatee = document.getElementById('f1-eclatee');
+            const pulse = document.getElementById('explode-pulse');
             if (!assemblee || !eclatee) return;
 
-            assemblee.setAttribute('visible', !active);
-            eclatee.setAttribute('visible', active);
+            // Ignore les clics répétés pendant l'animation ou si déjà dans cet état
+            if (isTransitioning || active === currentVueEclatee) return;
+            isTransitioning = true;
+            currentVueEclatee = active;
+
+            const outgoing = active ? assemblee : eclatee;
+            const incoming = active ? eclatee : assemblee;
+
+            // 1. Onde lumineuse cyan qui se propage
+            if (pulse) {
+                pulse.setAttribute('visible', true);
+                pulse.setAttribute('scale', '0.5 0.5 0.5');
+                pulse.setAttribute('material', 'opacity', 0.85);
+                pulse.setAttribute('animation__scale', {
+                    property: 'scale',
+                    to: '5.5 5.5 5.5',
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+                pulse.setAttribute('animation__fade', {
+                    property: 'material.opacity',
+                    to: 0,
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+            }
+
+            // 2. Contraction rapide du modèle sortant
+            outgoing.setAttribute('animation__out', {
+                property: 'scale',
+                to: '0.88 0.88 0.88',
+                dur: 180,
+                easing: 'easeInQuad'
+            });
+
+            // 3. Bascule + déploiement fluide du modèle entrant
+            setTimeout(() => {
+                outgoing.setAttribute('visible', false);
+                outgoing.setAttribute('scale', '1 1 1');
+                outgoing.removeAttribute('animation__out');
+
+                incoming.setAttribute('scale', '0.88 0.88 0.88');
+                incoming.setAttribute('visible', true);
+                incoming.setAttribute('animation__in', {
+                    property: 'scale',
+                    to: '1 1 1',
+                    dur: 340,
+                    easing: 'easeOutBack'
+                });
+
+                setTimeout(() => {
+                    incoming.removeAttribute('animation__in');
+                    if (pulse) {
+                        pulse.setAttribute('visible', false);
+                        pulse.removeAttribute('animation__scale');
+                        pulse.removeAttribute('animation__fade');
+                    }
+                    isTransitioning = false;
+                }, 360);
+            }, 180);
         };
     </script>
     <script type="module" src="js/main.js?v=4"></script>
