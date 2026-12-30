@@ -1,19 +1,4 @@
-// js/hubMenu.js — Menu principal (Hub) : grille 4x4 scrollable, 100% image, effet hover tactile
-
-
-function drawRoundedRect(ctx, x, y, w, h, r = 12) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-}
+// Home/js/hubMenu.js — Grille 4x4 mosaïque scrollable, fond transparent, bordure blanche fine, coins droits
 
 // Equivalent de object-fit: cover sur Canvas 2D
 function drawImageCover(ctx, img, x, y, w, h) {
@@ -40,14 +25,14 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
     const PLANE_W = 1.80;
     const PLANE_H = 1.10;
 
-    // Paramètres de la grille 4x4
+    // Paramètres de la grille 4x4 : zéro espace entre les miniatures
     const COLS = 4;
     const VISIBLE_ROWS = 4;
-    const PAD_X = 36;
-    const PAD_Y = 36;
-    const GAP_X = 20;
-    const GAP_Y = 18;
-    const SCROLLBAR_SPACE = 20;
+    const PAD_X = 0;
+    const PAD_Y = 0;
+    const GAP_X = 0;
+    const GAP_Y = 0;
+    const SCROLLBAR_SPACE = 0;
 
     const gridW = CANVAS_W - PAD_X * 2 - SCROLLBAR_SPACE;
     const gridH = CANVAS_H - PAD_Y * 2;
@@ -100,7 +85,6 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
             const x = PAD_X + col * (cellW + GAP_X);
             const y = PAD_Y + row * (cellH + GAP_Y) - scrollY;
 
-            // Ne crée la hitbox que si la carte est visible dans la fenêtre
             if (y + cellH < PAD_Y || y > CANVAS_H - PAD_Y) return;
 
             const clippedTop = Math.max(y, PAD_Y);
@@ -144,19 +128,13 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
     }
 
     function render() {
+        // Fond totalement transparent
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Cadre principal sombre translucide aux coins arrondis
-        drawRoundedRect(ctx, 4, 4, CANVAS_W - 8, CANVAS_H - 8, 28);
-        ctx.fillStyle = 'rgba(5, 12, 20, 0.86)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Zone de découpe (clipping) pour que les cartes disparaissent proprement au scroll
+        // Zone de découpe (clipping) rectangulaire aux coins droits
         ctx.save();
-        drawRoundedRect(ctx, PAD_X - 6, PAD_Y - 6, gridW + 12, gridH + 12, 14);
+        ctx.beginPath();
+        ctx.rect(PAD_X, PAD_Y, gridW, gridH);
         ctx.clip();
 
         items.forEach((item, index) => {
@@ -165,11 +143,10 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
             const x = PAD_X + col * (cellW + GAP_X);
             const y = PAD_Y + row * (cellH + GAP_Y) - scrollY;
 
-            // Ignore les cartes hors champ
             if (y + cellH < PAD_Y - 20 || y > CANVAS_H - PAD_Y + 20) return;
 
             const isHovered = hoveredIndex === index;
-            // Effet d'enfoncement léger au survol (échelle réduite vers le centre)
+            // Effet d'enfoncement léger au survol
             const scale = isHovered ? 0.94 : 1.0;
             const drawW = cellW * scale;
             const drawH = cellH * scale;
@@ -177,30 +154,31 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
             const drawY = y + (cellH - drawH) / 2;
 
             ctx.save();
-            drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 12);
+            ctx.beginPath();
+            ctx.rect(drawX, drawY, drawW, drawH);
             ctx.clip();
 
             const img = loadedImages[item.thumb];
             if (img) {
                 drawImageCover(ctx, img, drawX, drawY, drawW, drawH);
             } else {
-                // Fond neutre en attendant le chargement de la miniature
-                ctx.fillStyle = 'rgba(18, 30, 44, 0.9)';
+                ctx.fillStyle = 'rgba(20, 20, 20, 0.5)';
                 ctx.fillRect(drawX, drawY, drawW, drawH);
             }
             ctx.restore();
 
-            // Bordure de carte : liseré lumineux fin au survol, contour discret au repos
+            // Bordure de carte : fine bordure blanche lumineuse au survol, très discret au repos
             ctx.save();
-            drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 12);
+            ctx.beginPath();
+            ctx.rect(drawX, drawY, drawW, drawH);
             if (isHovered) {
-                ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
                 ctx.shadowBlur = 14;
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
                 ctx.lineWidth = 3;
             } else {
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                ctx.lineWidth = 1;
             }
             ctx.stroke();
             ctx.restore();
@@ -208,24 +186,29 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
 
         ctx.restore();
 
-        // Barre de défilement discrète à droite (visible uniquement s'il y a plus de 16 objets)
-        if (maxScrollY > 0) {
-            const trackX = CANVAS_W - PAD_X + 6;
-            const trackY = PAD_Y;
-            const trackH = gridH;
-            const trackW = 6;
+        // Cadre extérieur : bordure blanche fine aux coins droits
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
+        ctx.restore();
 
-            drawRoundedRect(ctx, trackX, trackY, trackW, trackH, 3);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-            ctx.fill();
+        // Barre de défilement discrète (visible uniquement s'il y a plus de 16 objets)
+        if (maxScrollY > 0) {
+            const trackX = CANVAS_W - 8;
+            const trackY = 8;
+            const trackH = gridH - 16;
+            const trackW = 4;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.fillRect(trackX, trackY, trackW, trackH);
 
             const totalH = gridH + maxScrollY;
             const thumbH = Math.max(48, (gridH / totalH) * trackH);
             const thumbY = trackY + (scrollY / maxScrollY) * (trackH - thumbH);
 
-            drawRoundedRect(ctx, trackX, thumbY, trackW, thumbH, 3);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.fillRect(trackX, thumbY, trackW, thumbH);
         }
 
         texture.needsUpdate = true;
@@ -235,7 +218,6 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
         fetch('data/catalog.json?v=' + Date.now())
             .then((res) => res.json())
             .then((data) => {
-                // Tri automatique du plus récent au plus ancien
                 items = [...data].sort((a, b) => new Date(b.date) - new Date(a.date));
 
                 const totalRows = Math.ceil(items.length / COLS);
@@ -243,7 +225,6 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
                 maxScrollY = Math.max(0, totalHeight - gridH);
                 scrollY = 0;
 
-                // Précharge les miniatures
                 items.forEach((item) => {
                     if (item.thumb && !loadedImages[item.thumb]) {
                         const img = new Image();
@@ -264,7 +245,6 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
             });
     }
 
-    // Écoute du joystick (droit ou gauche) pour scroller verticalement
     function bindJoystickScroll() {
         ['hand-right', 'hand-left'].forEach((id) => {
             const ctrl = document.getElementById(id);
