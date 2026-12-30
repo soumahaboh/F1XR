@@ -3,7 +3,6 @@
 import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
-import { initCatalog } from './catalog.js';
 import { initQaMenu } from './qaMenu.js';
 
 const sceneEl = document.querySelector('a-scene');
@@ -52,8 +51,7 @@ const draggableTargets = [
     inspectApi && inspectApi.partInfoPanel
 ].filter(Boolean);
 
-// Modules
+// Modules (initCatalog retiré pour supprimer les 4 pièces flottantes)
 initLaserDetection({ sceneEl, f1Model: f1Assemblee, debugText });
 initGrip({ targets: draggableTargets, hands, debugText });
-initCatalog();
 refreshRaycasters();
