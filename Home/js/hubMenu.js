@@ -1,6 +1,5 @@
-// Home/js/hubMenu.js — Grille 4x4 mosaïque scrollable, fond transparent, bordure blanche fine, coins droits
+// Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter
 
-// Equivalent de object-fit: cover sur Canvas 2D
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
     const boxRatio = w / h;
@@ -16,28 +15,52 @@ function drawImageCover(ctx, img, x, y, w, h) {
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-export function initHubMenu({ sceneEl, onSelectItem }) {
+// Forme sci-fi à coins biseautés (chamfered)
+function drawChamferedRect(ctx, x, y, w, h, cut = 10) {
+    ctx.beginPath();
+    ctx.moveTo(x + cut, y);
+    ctx.lineTo(x + w - cut, y);
+    ctx.lineTo(x + w, y + cut);
+    ctx.lineTo(x + w, y + h - cut);
+    ctx.lineTo(x + w - cut, y + h);
+    ctx.lineTo(x + cut, y + h);
+    ctx.lineTo(x, y + h - cut);
+    ctx.lineTo(x, y + cut);
+    ctx.closePath();
+}
+
+export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
     if (!sceneEl) return null;
 
-    // Dimensions optimisées pour le FOV confortable de la Quest 3 (~56° horizontal)
-    const CANVAS_W = 1440;
-    const CANVAS_H = 880;
-    const PLANE_W = 1.80;
-    const PLANE_H = 1.10;
+    // Dimensions optimisées pour le FOV confortable de la Quest 3
+    const CANVAS_W = 1480;
+    const CANVAS_H = 980;
+    const PLANE_W = 1.84;
+    const PLANE_H = 1.22;
 
-    // Paramètres de la grille 4x4 : zéro espace entre les miniatures
+    // Marges du double cadre sci-fi et de la barre de boutons du bas
+    const FRAME_X = 24;
+    const FRAME_Y = 24;
+    const FRAME_W = CANVAS_W - FRAME_X * 2;
+    const FRAME_H = CANVAS_H - FRAME_Y * 2;
+
+    const GRID_X = FRAME_X + 20;
+    const GRID_Y = FRAME_Y + 20;
+    const GRID_W = FRAME_W - 40;
+    const GRID_H = 816; // Zone exacte pour la grille 4x4
+
     const COLS = 4;
     const VISIBLE_ROWS = 4;
-    const PAD_X = 0;
-    const PAD_Y = 0;
-    const GAP_X = 0;
-    const GAP_Y = 0;
-    const SCROLLBAR_SPACE = 0;
+    const cellW = GRID_W / COLS;
+    const cellH = GRID_H / VISIBLE_ROWS;
 
-    const gridW = CANVAS_W - PAD_X * 2 - SCROLLBAR_SPACE;
-    const gridH = CANVAS_H - PAD_Y * 2;
-    const cellW = (gridW - GAP_X * (COLS - 1)) / COLS;
-    const cellH = (gridH - GAP_Y * (VISIBLE_ROWS - 1)) / VISIBLE_ROWS;
+    // Bouton "QUITTER" réduit, style sci-fi biseauté en bas à gauche
+    const EXIT_BTN = {
+        x: FRAME_X + 20,
+        y: GRID_Y + GRID_H + 18,
+        w: 210,
+        h: 56
+    };
 
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'hub-menu');
@@ -64,6 +87,7 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
     let scrollY = 0;
     let maxScrollY = 0;
     let hoveredIndex = -1;
+    let exitHovered = false;
     let hitZones = [];
 
     function refreshRaycasters() {
@@ -75,78 +99,164 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
         });
     }
 
+    function createHitPlane(x, y, w, h, onEnter, onLeave, onClick) {
+        const btn = document.createElement('a-plane');
+        const worldW = (w / CANVAS_W) * PLANE_W;
+        const worldH = (h / CANVAS_H) * PLANE_H;
+        const worldX = ((x + w / 2) / CANVAS_W - 0.5) * PLANE_W;
+        const worldY = (0.5 - (y + h / 2) / CANVAS_H) * PLANE_H;
+
+        btn.setAttribute('width', worldW);
+        btn.setAttribute('height', worldH);
+        btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
+        btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
+        btn.classList.add('cliquable');
+
+        btn.addEventListener('mouseenter', onEnter);
+        btn.addEventListener('mouseleave', onLeave);
+        btn.addEventListener('click', onClick);
+
+        menuEntity.appendChild(btn);
+        hitZones.push(btn);
+    }
+
     function updateHitZones() {
         hitZones.forEach((hz) => hz.remove());
         hitZones = [];
 
+        // Hitboxes des miniatures visibles
         items.forEach((item, index) => {
             const col = index % COLS;
             const row = Math.floor(index / COLS);
-            const x = PAD_X + col * (cellW + GAP_X);
-            const y = PAD_Y + row * (cellH + GAP_Y) - scrollY;
+            const x = GRID_X + col * cellW;
+            const y = GRID_Y + row * cellH - scrollY;
 
-            if (y + cellH < PAD_Y || y > CANVAS_H - PAD_Y) return;
+            if (y + cellH < GRID_Y || y > GRID_Y + GRID_H) return;
 
-            const clippedTop = Math.max(y, PAD_Y);
-            const clippedBottom = Math.min(y + cellH, CANVAS_H - PAD_Y);
+            const clippedTop = Math.max(y, GRID_Y);
+            const clippedBottom = Math.min(y + cellH, GRID_Y + GRID_H);
             const visibleH = clippedBottom - clippedTop;
             if (visibleH <= 10) return;
 
-            const btn = document.createElement('a-plane');
-            const worldW = (cellW / CANVAS_W) * PLANE_W;
-            const worldH = (visibleH / CANVAS_H) * PLANE_H;
-            const worldX = ((x + cellW / 2) / CANVAS_W - 0.5) * PLANE_W;
-            const worldY = (0.5 - (clippedTop + visibleH / 2) / CANVAS_H) * PLANE_H;
-
-            btn.setAttribute('width', worldW);
-            btn.setAttribute('height', worldH);
-            btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
-            btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-            btn.classList.add('cliquable');
-
-            btn.addEventListener('mouseenter', () => {
-                hoveredIndex = index;
-                render();
-            });
-            btn.addEventListener('mouseleave', () => {
-                if (hoveredIndex === index) {
-                    hoveredIndex = -1;
-                    render();
-                }
-            });
-            btn.addEventListener('click', () => {
-                if (typeof onSelectItem === 'function') {
-                    onSelectItem(item);
-                }
-            });
-
-            menuEntity.appendChild(btn);
-            hitZones.push(btn);
+            createHitPlane(
+                x, clippedTop, cellW, visibleH,
+                () => { hoveredIndex = index; render(); },
+                () => { if (hoveredIndex === index) { hoveredIndex = -1; render(); } },
+                () => { if (typeof onSelectItem === 'function') onSelectItem(item); }
+            );
         });
 
+        // Hitbox du bouton QUITTER
+        createHitPlane(
+            EXIT_BTN.x, EXIT_BTN.y, EXIT_BTN.w, EXIT_BTN.h,
+            () => { exitHovered = true; render(); },
+            () => { exitHovered = false; render(); },
+            () => {
+                if (typeof onExit === 'function') {
+                    onExit();
+                } else if (sceneEl && typeof sceneEl.exitVR === 'function') {
+                    sceneEl.exitVR();
+                }
+            }
+        );
+
         refreshRaycasters();
+    }
+
+    function drawExitButton() {
+        const { x, y, w, h } = EXIT_BTN;
+
+        ctx.save();
+        drawChamferedRect(ctx, x, y, w, h, 10);
+        ctx.fillStyle = exitHovered ? 'rgba(0, 220, 255, 0.22)' : 'rgba(5, 18, 28, 0.55)';
+        ctx.fill();
+
+        if (exitHovered) {
+            ctx.shadowColor = 'rgba(0, 235, 255, 0.9)';
+            ctx.shadowBlur = 12;
+        }
+        ctx.strokeStyle = exitHovered ? 'rgba(130, 245, 255, 1)' : 'rgba(0, 210, 235, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Liseré interne très fin
+        drawChamferedRect(ctx, x + 4, y + 4, w - 8, h - 8, 8);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(0, 210, 235, 0.32)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Flèche retour "←"
+        const arrowX = x + 30;
+        const arrowY = y + h / 2;
+        ctx.fillStyle = '#e6fbff';
+        ctx.beginPath();
+        ctx.moveTo(arrowX - 10, arrowY);
+        ctx.lineTo(arrowX + 2, arrowY - 8);
+        ctx.lineTo(arrowX + 2, arrowY - 3);
+        ctx.lineTo(arrowX + 14, arrowY - 3);
+        ctx.lineTo(arrowX + 14, arrowY + 3);
+        ctx.lineTo(arrowX + 2, arrowY + 3);
+        ctx.lineTo(arrowX + 2, arrowY + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Texte "QUITTER"
+        ctx.font = '600 22px "Open Sans", "Segoe UI", sans-serif';
+        ctx.fillStyle = '#e6fbff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('QUITTER', x + w / 2 + 16, y + h / 2 + 1);
+        ctx.restore();
     }
 
     function render() {
         // Fond totalement transparent
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Zone de découpe (clipping) rectangulaire aux coins droits
+        // 1. Double cadre sci-fi cyan décalé (comme l'image de référence)
+        ctx.save();
+        // Cadre arrière décalé vers le haut-droite
+        ctx.strokeStyle = 'rgba(0, 210, 235, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(FRAME_X + 10, FRAME_Y - 10, FRAME_W, FRAME_H);
+
+        // Cadre principal avant
+        ctx.strokeStyle = 'rgba(80, 230, 255, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H);
+
+        // Petits renforts lumineux aux coins du cadre principal
+        const corner = 26;
+        ctx.strokeStyle = '#9ef7ff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        // Haut-gauche
+        ctx.moveTo(FRAME_X, FRAME_Y + corner); ctx.lineTo(FRAME_X, FRAME_Y); ctx.lineTo(FRAME_X + corner, FRAME_Y);
+        // Haut-droite
+        ctx.moveTo(FRAME_X + FRAME_W - corner, FRAME_Y); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + corner);
+        // Bas-gauche
+        ctx.moveTo(FRAME_X, FRAME_Y + FRAME_H - corner); ctx.lineTo(FRAME_X, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + corner, FRAME_Y + FRAME_H);
+        // Bas-droite
+        ctx.moveTo(FRAME_X + FRAME_W - corner, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + FRAME_H - corner);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Grille 4x4 mosaïque (zéro espace, coins droits, 100% image)
         ctx.save();
         ctx.beginPath();
-        ctx.rect(PAD_X, PAD_Y, gridW, gridH);
+        ctx.rect(GRID_X, GRID_Y, GRID_W, GRID_H);
         ctx.clip();
 
         items.forEach((item, index) => {
             const col = index % COLS;
             const row = Math.floor(index / COLS);
-            const x = PAD_X + col * (cellW + GAP_X);
-            const y = PAD_Y + row * (cellH + GAP_Y) - scrollY;
+            const x = GRID_X + col * cellW;
+            const y = GRID_Y + row * cellH - scrollY;
 
-            if (y + cellH < PAD_Y - 20 || y > CANVAS_H - PAD_Y + 20) return;
+            if (y + cellH < GRID_Y - 20 || y > GRID_Y + GRID_H + 20) return;
 
             const isHovered = hoveredIndex === index;
-            // Effet d'enfoncement léger au survol
             const scale = isHovered ? 0.94 : 1.0;
             const drawW = cellW * scale;
             const drawH = cellH * scale;
@@ -162,22 +272,21 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
             if (img) {
                 drawImageCover(ctx, img, drawX, drawY, drawW, drawH);
             } else {
-                ctx.fillStyle = 'rgba(20, 20, 20, 0.5)';
+                ctx.fillStyle = 'rgba(20, 30, 40, 0.35)';
                 ctx.fillRect(drawX, drawY, drawW, drawH);
             }
             ctx.restore();
 
-            // Bordure de carte : fine bordure blanche lumineuse au survol, très discret au repos
             ctx.save();
             ctx.beginPath();
             ctx.rect(drawX, drawY, drawW, drawH);
             if (isHovered) {
-                ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
+                ctx.shadowColor = 'rgba(80, 235, 255, 0.95)';
                 ctx.shadowBlur = 14;
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+                ctx.strokeStyle = 'rgba(150, 245, 255, 1)';
                 ctx.lineWidth = 3;
             } else {
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                ctx.strokeStyle = 'rgba(0, 210, 235, 0.18)';
                 ctx.lineWidth = 1;
             }
             ctx.stroke();
@@ -186,30 +295,36 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
 
         ctx.restore();
 
-        // Cadre extérieur : bordure blanche fine aux coins droits
+        // Fine ligne de séparation cyan entre la mosaïque et la barre du bouton
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
+        ctx.strokeStyle = 'rgba(0, 210, 235, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(GRID_X, GRID_Y + GRID_H);
+        ctx.lineTo(GRID_X + GRID_W, GRID_Y + GRID_H);
+        ctx.stroke();
         ctx.restore();
 
-        // Barre de défilement discrète (visible uniquement s'il y a plus de 16 objets)
+        // 3. Barre de défilement discrète si > 16 miniatures
         if (maxScrollY > 0) {
-            const trackX = CANVAS_W - 8;
-            const trackY = 8;
-            const trackH = gridH - 16;
+            const trackX = GRID_X + GRID_W + 6;
+            const trackY = GRID_Y;
+            const trackH = GRID_H;
             const trackW = 4;
 
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.fillStyle = 'rgba(0, 210, 235, 0.18)';
             ctx.fillRect(trackX, trackY, trackW, trackH);
 
-            const totalH = gridH + maxScrollY;
-            const thumbH = Math.max(48, (gridH / totalH) * trackH);
+            const totalH = GRID_H + maxScrollY;
+            const thumbH = Math.max(48, (GRID_H / totalH) * trackH);
             const thumbY = trackY + (scrollY / maxScrollY) * (trackH - thumbH);
 
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.fillStyle = 'rgba(100, 235, 255, 0.8)';
             ctx.fillRect(trackX, thumbY, trackW, thumbH);
         }
+
+        // 4. Bouton QUITTER
+        drawExitButton();
 
         texture.needsUpdate = true;
     }
@@ -221,8 +336,8 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
                 items = [...data].sort((a, b) => new Date(b.date) - new Date(a.date));
 
                 const totalRows = Math.ceil(items.length / COLS);
-                const totalHeight = totalRows * cellH + Math.max(0, totalRows - 1) * GAP_Y;
-                maxScrollY = Math.max(0, totalHeight - gridH);
+                const totalHeight = totalRows * cellH;
+                maxScrollY = Math.max(0, totalHeight - GRID_H);
                 scrollY = 0;
 
                 items.forEach((item) => {
@@ -275,6 +390,7 @@ export function initHubMenu({ sceneEl, onSelectItem }) {
         },
         close: () => {
             hoveredIndex = -1;
+            exitHovered = false;
             menuEntity.setAttribute('visible', 'false');
         }
     };
