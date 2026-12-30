@@ -3,8 +3,9 @@
 import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
-import { initQaMenu } from './qaMenu.js?v=5';
+import { initQaMenu } from './qaMenu.js?v=6';
 import { getPassthroughLevel, applyPassthroughLevel } from '../../share/passthroughSlider.js?v=1';
+
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
 const f1Root = document.getElementById('f1-root');
@@ -45,6 +46,26 @@ const inspectApi = initInspect({ sceneEl, f1Root, f1Model: f1Assemblee, infoPane
 
 // Menu Q&A / Formula 1 Archive (contient le bouton EXPLODE VIEW)
 initQaMenu({ sceneEl });
+
+// Gestion du retour Home et de la réouverture F1 en mode SPA (sans couper le passthrough)
+window.addEventListener('hub:return-home', () => {
+    if (infoPanel) {
+        infoPanel.setAttribute('visible', 'false');
+        infoPanel.classList.remove('cliquable');
+    }
+    const qaMenuEl = document.getElementById('qa-menu');
+    if (qaMenuEl) qaMenuEl.setAttribute('visible', 'false');
+    refreshRaycasters();
+});
+
+window.addEventListener('hub:open-module', (evt) => {
+    const item = evt.detail && evt.detail.item;
+    if (item && item.url && item.url.includes('F1XR')) {
+        const qaMenuEl = document.getElementById('qa-menu');
+        if (qaMenuEl) qaMenuEl.setAttribute('visible', 'true');
+        refreshRaycasters();
+    }
+});
 
 // Objets déplaçables au Grip
 const draggableTargets = [

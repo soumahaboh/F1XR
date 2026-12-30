@@ -87,7 +87,7 @@ export function initQaMenu({ sceneEl }) {
         bgImage = bgLoader;
         render();
     };
-    bgLoader.src = 'assets/bg_f1.jpg';
+    bgLoader.src = '../F1XR/assets/bg_f1.jpg';
 
     const answerModal = initQaAnswerModal({ sceneEl });
     const qaPopup = initQaPopup({
@@ -98,6 +98,7 @@ export function initQaMenu({ sceneEl }) {
     });
 
     const modelCache = {};
+    const hitZones = [];
 
     function refreshRaycasters() {
         ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
@@ -106,6 +107,17 @@ export function initQaMenu({ sceneEl }) {
                 h.components.raycaster.refreshObjects();
             }
         });
+    }
+
+    function setHitZonesActive(active) {
+        hitZones.forEach((hz) => {
+            if (active) {
+                hz.classList.add('cliquable');
+            } else {
+                hz.classList.remove('cliquable');
+            }
+        });
+        refreshRaycasters();
     }
 
     function placeModelInFront(model) {
@@ -354,7 +366,7 @@ export function initQaMenu({ sceneEl }) {
 
     // Actions des 2 grandes cartes
     mainCards.forEach((c) => {
-        createHitZone(menuEntity, {
+        const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
             canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
@@ -370,11 +382,12 @@ export function initQaMenu({ sceneEl }) {
                 render();
             }
         });
+        hitZones.push(hz);
     });
 
     // Actions des 4 cartes de droite
     subCards.forEach((c) => {
-        createHitZone(menuEntity, {
+        const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
             canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
@@ -395,12 +408,18 @@ export function initQaMenu({ sceneEl }) {
                         f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
                     }
                 } else if (c.id === 'home') {
-                    window.location.href = '../Home/index.html';
+                    if (qaPopup) qaPopup.close();
+                    if (modelsPopup) modelsPopup.close();
+                    if (answerModal) answerModal.close();
+                    menuEntity.setAttribute('visible', 'false');
+                    setHitZonesActive(false);
+                    window.dispatchEvent(new CustomEvent('hub:return-home'));
                     return;
                 }
                 render();
             }
         });
+        hitZones.push(hz);
     });
 
     render();
