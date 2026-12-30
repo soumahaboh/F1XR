@@ -4,6 +4,7 @@ import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
 import { initQaMenu } from './qaMenu.js?v=5';
+import { getPassthroughLevel, applyPassthroughLevel } from '../../share/passthroughSlider.js';
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
@@ -12,6 +13,9 @@ const f1Assemblee = document.getElementById('f1-assemblee');
 const f1Eclatee = document.getElementById('f1-eclatee');
 const infoPanel = document.getElementById('info-panel');
 const debugText = document.getElementById('debug-text');
+
+// Applique immédiatement le niveau de passthrough réglé depuis Home
+applyPassthroughLevel(getPassthroughLevel(0.95));
 
 const hands = [
     document.getElementById('hand-right'),

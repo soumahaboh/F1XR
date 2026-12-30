@@ -1,4 +1,6 @@
-// Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter
+// Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
+
+import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js';
 
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
@@ -61,6 +63,17 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         w: 210,
         h: 56
     };
+
+    // Slider sci-fi "PASSTHROUGH" à côté du bouton QUITTER
+    const SLIDER_RECT = {
+        x: EXIT_BTN.x + EXIT_BTN.w + 48,
+        y: EXIT_BTN.y,
+        w: 420,
+        h: EXIT_BTN.h
+    };
+    let dimLevel = getPassthroughLevel(0.95);
+    let sliderHovered = false;
+    applyPassthroughLevel(dimLevel);
 
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'hub-menu');
@@ -160,6 +173,29 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
             }
         );
 
+        // Hitboxes du Slider PASSTHROUGH
+        const step = 0.1;
+        // Flèche gauche (plus transparent / plus de passthrough)
+        createHitPlane(
+            SLIDER_RECT.x, SLIDER_RECT.y, 50, SLIDER_RECT.h,
+            () => { sliderHovered = true; render(); },
+            () => { sliderHovered = false; render(); },
+            () => {
+                dimLevel = applyPassthroughLevel(dimLevel - step);
+                render();
+            }
+        );
+        // Flèche droite (plus sombre / plus VR)
+        createHitPlane(
+            SLIDER_RECT.x + SLIDER_RECT.w - 50, SLIDER_RECT.y, 50, SLIDER_RECT.h,
+            () => { sliderHovered = true; render(); },
+            () => { sliderHovered = false; render(); },
+            () => {
+                dimLevel = applyPassthroughLevel(dimLevel + step);
+                render();
+            }
+        );
+
         refreshRaycasters();
     }
 
@@ -214,30 +250,23 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         // Fond totalement transparent
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Double cadre sci-fi cyan décalé (comme l'image de référence)
+        // 1. Double cadre sci-fi cyan décalé
         ctx.save();
-        // Cadre arrière décalé vers le haut-droite
         ctx.strokeStyle = 'rgba(0, 210, 235, 0.45)';
         ctx.lineWidth = 2;
         ctx.strokeRect(FRAME_X + 10, FRAME_Y - 10, FRAME_W, FRAME_H);
 
-        // Cadre principal avant
         ctx.strokeStyle = 'rgba(80, 230, 255, 0.85)';
         ctx.lineWidth = 2.5;
         ctx.strokeRect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H);
 
-        // Petits renforts lumineux aux coins du cadre principal
         const corner = 26;
         ctx.strokeStyle = '#9ef7ff';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        // Haut-gauche
         ctx.moveTo(FRAME_X, FRAME_Y + corner); ctx.lineTo(FRAME_X, FRAME_Y); ctx.lineTo(FRAME_X + corner, FRAME_Y);
-        // Haut-droite
         ctx.moveTo(FRAME_X + FRAME_W - corner, FRAME_Y); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + corner);
-        // Bas-gauche
         ctx.moveTo(FRAME_X, FRAME_Y + FRAME_H - corner); ctx.lineTo(FRAME_X, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + corner, FRAME_Y + FRAME_H);
-        // Bas-droite
         ctx.moveTo(FRAME_X + FRAME_W - corner, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + FRAME_H); ctx.lineTo(FRAME_X + FRAME_W, FRAME_Y + FRAME_H - corner);
         ctx.stroke();
         ctx.restore();
@@ -323,8 +352,12 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
             ctx.fillRect(trackX, thumbY, trackW, thumbH);
         }
 
-        // 4. Bouton QUITTER
+        // 4. Bouton QUITTER + Slider PASSTHROUGH
         drawExitButton();
+        drawSciFiSlider(ctx, SLIDER_RECT, dimLevel, {
+            label: 'PASSTHROUGH',
+            hovered: sliderHovered
+        });
 
         texture.needsUpdate = true;
     }
@@ -391,6 +424,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         close: () => {
             hoveredIndex = -1;
             exitHovered = false;
+            sliderHovered = false;
             menuEntity.setAttribute('visible', 'false');
         }
     };
