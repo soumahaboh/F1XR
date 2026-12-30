@@ -1,4 +1,4 @@
-// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation) + Touche X (Reset View)
+// Composant Grip + Zoom (Manettes) & Pincement + Zoom (Hand Tracking) + A (rotation) + X (Reset View)
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
@@ -10,8 +10,9 @@ AFRAME.registerComponent('xr-manipulate', {
     init: function () {
         this.rightHand = document.getElementById('hand-right');
         this.leftHand = document.getElementById('hand-left');
+        this.rightTracking = document.getElementById('hand-right-tracking');
+        this.leftTracking = document.getElementById('hand-left-tracking');
 
-        // Sauvegarde de l'état de départ pour le Reset View
         this.initialPos = this.el.object3D.position.clone();
         this.initialQuat = this.el.object3D.quaternion.clone();
         this.initialScaleVec = this.el.object3D.scale.clone();
@@ -20,7 +21,6 @@ AFRAME.registerComponent('xr-manipulate', {
         this.initialDist = 0;
         this.initialScale = this.el.object3D.scale.x;
 
-        // Pour la manipulation à 1 main (delta position + rotation)
         this.grabber = null;
         this.prevHandPos = new THREE.Vector3();
         this.prevHandQuat = new THREE.Quaternion();
@@ -30,31 +30,34 @@ AFRAME.registerComponent('xr-manipulate', {
         this.deltaQuat = new THREE.Quaternion();
         this.invPrevQuat = new THREE.Quaternion();
 
-        // Joystick zoom
         this.thumbstickY = 0;
 
-        this.onGripDown = this.onGripDown.bind(this);
-        this.onGripUp = this.onGripUp.bind(this);
+        this.onGrabStart = this.onGrabStart.bind(this);
+        this.onGrabEnd = this.onGrabEnd.bind(this);
         this.onThumbstick = this.onThumbstick.bind(this);
         this.onAButtonDown = this.onAButtonDown.bind(this);
         this.onXButtonDown = this.onXButtonDown.bind(this);
 
         [this.rightHand, this.leftHand].forEach(hand => {
             if (!hand) return;
-            hand.addEventListener('gripdown', this.onGripDown);
-            hand.addEventListener('gripup', this.onGripUp);
+            hand.addEventListener('gripdown', this.onGrabStart);
+            hand.addEventListener('gripup', this.onGrabEnd);
             hand.addEventListener('thumbstickmoved', this.onThumbstick);
+        });
+
+        [this.rightTracking, this.leftTracking].forEach(hand => {
+            if (!hand) return;
+            hand.addEventListener('pinchstarted', this.onGrabStart);
+            hand.addEventListener('pinchended', this.onGrabEnd);
         });
 
         if (this.rightHand) {
             this.rightHand.addEventListener('abuttondown', this.onAButtonDown);
         }
-
         if (this.leftHand) {
             this.leftHand.addEventListener('xbuttondown', this.onXButtonDown);
         }
 
-        // Fonction globale appelable depuis le bouton UI "Reset View" ou la touche X
         window.resetF1View = () => {
             this.activeHands = [];
             this.grabber = null;
@@ -70,9 +73,14 @@ AFRAME.registerComponent('xr-manipulate', {
     remove: function () {
         [this.rightHand, this.leftHand].forEach(hand => {
             if (!hand) return;
-            hand.removeEventListener('gripdown', this.onGripDown);
-            hand.removeEventListener('gripup', this.onGripUp);
+            hand.removeEventListener('gripdown', this.onGrabStart);
+            hand.removeEventListener('gripup', this.onGrabEnd);
             hand.removeEventListener('thumbstickmoved', this.onThumbstick);
+        });
+        [this.rightTracking, this.leftTracking].forEach(hand => {
+            if (!hand) return;
+            hand.removeEventListener('pinchstarted', this.onGrabStart);
+            hand.removeEventListener('pinchended', this.onGrabEnd);
         });
         if (this.rightHand) {
             this.rightHand.removeEventListener('abuttondown', this.onAButtonDown);
@@ -83,26 +91,23 @@ AFRAME.registerComponent('xr-manipulate', {
     },
 
     onAButtonDown: function () {
-        // Simple appui sur A (droite) : relance la rotation douce
         if (this.el.hasAttribute('auto-rotate')) {
             this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
         }
     },
 
     onXButtonDown: function () {
-        // Simple appui sur X (gauche) : Reset View
         if (typeof window.resetF1View === 'function') {
             window.resetF1View();
         }
     },
 
-    onGripDown: function (evt) {
+    onGrabStart: function (evt) {
         const hand = evt.target;
         if (!this.activeHands.includes(hand)) {
             this.activeHands.push(hand);
         }
 
-        // Coupe l'auto-rotation dès qu'on attrape l'objet
         if (this.el.hasAttribute('auto-rotate')) {
             this.el.setAttribute('auto-rotate', 'speed: 0');
         }
@@ -121,7 +126,7 @@ AFRAME.registerComponent('xr-manipulate', {
         }
     },
 
-    onGripUp: function (evt) {
+    onGrabEnd: function (evt) {
         const hand = evt.target;
         this.activeHands = this.activeHands.filter(h => h !== hand);
 
@@ -141,7 +146,6 @@ AFRAME.registerComponent('xr-manipulate', {
     tick: function (time, deltaTime) {
         const dt = Math.min(deltaTime / 1000, 0.05);
 
-        // 1. Zoom au joystick
         if (this.thumbstickY !== 0) {
             const s = this.el.object3D.scale.x;
             const next = THREE.MathUtils.clamp(
@@ -152,7 +156,6 @@ AFRAME.registerComponent('xr-manipulate', {
             this.el.object3D.scale.set(next, next, next);
         }
 
-        // 2. Zoom à deux mains
         if (this.activeHands.length === 2) {
             const p1 = new THREE.Vector3();
             const p2 = new THREE.Vector3();
@@ -169,7 +172,6 @@ AFRAME.registerComponent('xr-manipulate', {
             return;
         }
 
-        // 3. Déplacement + Rotation à une main
         if (this.grabber) {
             this.grabber.object3D.getWorldPosition(this.currHandPos);
             this.grabber.object3D.getWorldQuaternion(this.currHandQuat);
