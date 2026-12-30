@@ -163,7 +163,7 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
-    let activeTab = 'home';
+    let activeTab = null;
     let isExploded = false;
     let isAutoRotating = true;
 
@@ -302,8 +302,6 @@ export function initQaMenu({ sceneEl }) {
                 title = isExploded ? 'ASSEMBLE' : 'EXPLODE VIEW';
             } else if (c.id === 'rotate') {
                 isActive = isAutoRotating;
-            } else if (c.id === 'home') {
-                isActive = activeTab === 'home';
             }
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
