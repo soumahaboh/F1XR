@@ -1,4 +1,4 @@
-// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation) + Reset View
+// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation) + Touche X (Reset View)
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
@@ -37,6 +37,7 @@ AFRAME.registerComponent('xr-manipulate', {
         this.onGripUp = this.onGripUp.bind(this);
         this.onThumbstick = this.onThumbstick.bind(this);
         this.onAButtonDown = this.onAButtonDown.bind(this);
+        this.onXButtonDown = this.onXButtonDown.bind(this);
 
         [this.rightHand, this.leftHand].forEach(hand => {
             if (!hand) return;
@@ -49,7 +50,11 @@ AFRAME.registerComponent('xr-manipulate', {
             this.rightHand.addEventListener('abuttondown', this.onAButtonDown);
         }
 
-        // Fonction globale appelable depuis le bouton UI "Reset View"
+        if (this.leftHand) {
+            this.leftHand.addEventListener('xbuttondown', this.onXButtonDown);
+        }
+
+        // Fonction globale appelable depuis le bouton UI "Reset View" ou la touche X
         window.resetF1View = () => {
             this.activeHands = [];
             this.grabber = null;
@@ -72,12 +77,22 @@ AFRAME.registerComponent('xr-manipulate', {
         if (this.rightHand) {
             this.rightHand.removeEventListener('abuttondown', this.onAButtonDown);
         }
+        if (this.leftHand) {
+            this.leftHand.removeEventListener('xbuttondown', this.onXButtonDown);
+        }
     },
 
     onAButtonDown: function () {
-        // Simple appui sur A : relance la rotation douce
+        // Simple appui sur A (droite) : relance la rotation douce
         if (this.el.hasAttribute('auto-rotate')) {
             this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
+        }
+    },
+
+    onXButtonDown: function () {
+        // Simple appui sur X (gauche) : Reset View
+        if (typeof window.resetF1View === 'function') {
+            window.resetF1View();
         }
     },
 
