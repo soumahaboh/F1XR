@@ -3,7 +3,7 @@
 import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
-import { initQaMenu } from './qaMenu.js?v=2';
+import { initQaMenu } from './qaMenu.js?v=3';
 
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');

@@ -88,7 +88,7 @@ export function initQaMenu({ sceneEl }) {
         render();
     };
     // Décommente et mets ton image ici plus tard :
-    // bgLoader.src = 'assets/bg_f1.jpg';
+    bgLoader.src = 'assets/bg_f1.jpg';
 
     const answerModal = initQaAnswerModal({ sceneEl });
     const qaPopup = initQaPopup({
