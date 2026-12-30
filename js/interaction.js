@@ -104,38 +104,36 @@ AFRAME.registerComponent('xr-manipulate', {
         }
     },
 
-    // Récupère la rotation réelle du poignet WebXR (360° naturel)
+    // Récupère la rotation réelle du poignet WebXR (360° naturel) - version fiable A-Frame 1.6
     getHandWristQuaternion: function (handEl, targetQuat) {
         const sceneEl = this.el.sceneEl;
         const renderer = sceneEl && sceneEl.renderer;
-        const frame = sceneEl && sceneEl.frame;
-        const comp = handEl && handEl.components && handEl.components['hand-tracking-controls'];
-        if (!renderer || !frame || !comp || !comp.controller) return false;
+        if (!renderer || !renderer.xr) return false;
 
+        const session = renderer.xr.getSession() || sceneEl.xrSession;
+        const frame = sceneEl.frame;
         const refSpace = renderer.xr.getReferenceSpace();
-        if (!refSpace) return false;
+        if (!session || !frame || !refSpace) return false;
 
-        // Cherche le joint 'wrist' sur le contrôleur de la main WebXR
-        const inputSources = renderer.xr.getSession() ? renderer.xr.getSession().inputSources : [];
-        const handedness = comp.data.hand;
-        let handInput = null;
+        const comp = handEl && handEl.components && handEl.components['hand-tracking-controls'];
+        if (!comp || !comp.data) return false;
+
+        const handedness = comp.data.hand; // 'left' ou 'right'
+        const inputSources = session.inputSources;
         for (let i = 0; i < inputSources.length; i++) {
-            if (inputSources[i].hand && inputSources[i].handedness === handedness) {
-                handInput = inputSources[i].hand;
-                break;
+            const src = inputSources[i];
+            if (src.hand && src.handedness === handedness) {
+                const wrist = src.hand.get('wrist');
+                if (!wrist) continue;
+                const pose = frame.getJointPose(wrist, refSpace);
+                if (pose && pose.transform && pose.transform.orientation) {
+                    const o = pose.transform.orientation;
+                    targetQuat.set(o.x, o.y, o.z, o.w);
+                    return true;
+                }
             }
         }
-        if (!handInput) return false;
-
-        const wrist = handInput.get('wrist');
-        if (!wrist) return false;
-
-        const pose = frame.getJointPose(wrist, refSpace);
-        if (!pose) return false;
-
-        const o = pose.transform.orientation;
-        targetQuat.set(o.x, o.y, o.z, o.w);
-        return true;
+        return false;
     },
 
     onAButtonDown: function () {
