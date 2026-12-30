@@ -397,10 +397,8 @@ export function initQaMenu({ sceneEl }) {
                         f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
                     }
                 } else if (c.id === 'home') {
-                    activeTab = 'home';
-                    if (qaPopup) qaPopup.close();
-                    if (answerModal) answerModal.close();
-                    if (modelsPopup) modelsPopup.close();
+                    window.location.href = '../Home/index.html';
+                    return;
                 }
                 render();
             }
