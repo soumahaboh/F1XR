@@ -1,10 +1,10 @@
-// js/qaMenu.js — Menu Q&A style sci-fi / Void Runner
+// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (colonnes gauche/droite, 100% Canvas 2D interactif)
 
 import { initModelsPopup } from './modelsPopup.js';
 import { initQaPopup } from './qaPopup.js';
 import { initQaAnswerModal } from './qaAnswerModal.js';
 
-function drawChamferedRect(ctx, x, y, w, h, cut = 14) {
+function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.beginPath();
     ctx.moveTo(x + cut, y);
     ctx.lineTo(x + w - cut, y);
@@ -35,7 +35,7 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
-function createHitZone(parent, { x, y, w, h, canvasW = 1280, canvasH = 760, planeW = 1.75, planeH = 1.04, onClick }) {
+function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, planeW = 1.92, planeH = 1.08, onClick }) {
     const btn = document.createElement('a-plane');
     const worldW = (w / canvasW) * planeW;
     const worldH = (h / canvasH) * planeH;
@@ -55,10 +55,10 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1280, canvasH = 760, plan
 export function initQaMenu({ sceneEl }) {
     if (!sceneEl) return null;
 
-    const CANVAS_W = 1280;
-    const CANVAS_H = 760;
-    const PLANE_W = 1.75;
-    const PLANE_H = 1.04;
+    const CANVAS_W = 1408;
+    const CANVAS_H = 792;
+    const PLANE_W = 1.92;
+    const PLANE_H = 1.08;
 
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'qa-menu');
@@ -80,8 +80,17 @@ export function initQaMenu({ sceneEl }) {
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    const answerModal = initQaAnswerModal({ sceneEl });
+    // Image de fond F1 optionnelle (remplace le chemin quand tu auras ton image)
+    let bgImage = null;
+    const bgLoader = new Image();
+    bgLoader.onload = () => {
+        bgImage = bgLoader;
+        render();
+    };
+    // Décommente et mets ton image ici plus tard :
+    // bgLoader.src = 'assets/bg_f1.jpg';
 
+    const answerModal = initQaAnswerModal({ sceneEl });
     const qaPopup = initQaPopup({
         sceneEl,
         onSeeAnswer: ({ card }) => {
@@ -89,8 +98,16 @@ export function initQaMenu({ sceneEl }) {
         }
     });
 
-    // Cache des modèles déjà chargés pour un switch instantané
     const modelCache = {};
+
+    function refreshRaycasters() {
+        ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
+            const h = document.getElementById(id);
+            if (h && h.components && h.components.raycaster) {
+                h.components.raycaster.refreshObjects();
+            }
+        });
+    }
 
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
@@ -103,23 +120,18 @@ export function initQaMenu({ sceneEl }) {
         }
 
         if (model && model.glb) {
-            Object.values(modelCache).forEach((el) => {
-                el.setAttribute('visible', 'false');
-            });
+            Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
 
             if (!modelCache[model.glb]) {
                 const newEl = document.createElement('a-entity');
                 newEl.setAttribute('gltf-model', model.glb);
-
                 const baseScale = defaultModelEl.getAttribute('scale');
                 const baseRot = defaultModelEl.getAttribute('rotation');
                 if (baseScale) newEl.setAttribute('scale', baseScale);
                 if (baseRot) newEl.setAttribute('rotation', baseRot);
-
                 root.appendChild(newEl);
                 modelCache[model.glb] = newEl;
             }
-
             modelCache[model.glb].setAttribute('visible', 'true');
         }
 
@@ -145,7 +157,6 @@ export function initQaMenu({ sceneEl }) {
     const modelsPopup = initModelsPopup({
         sceneEl,
         onSelectModel: (model) => {
-            console.log('[3D MODELS] Sélectionné :', model.name, model.glb);
             if (modelsPopup) modelsPopup.close();
             if (qaPopup) qaPopup.close();
             if (answerModal) answerModal.close();
@@ -155,167 +166,269 @@ export function initQaMenu({ sceneEl }) {
 
     let activeTab = 'home';
     let isExploded = false;
+    let isAutoRotating = true;
 
-    const buttons = [
-        { id: 'qa', label: 'Explore Q&A' },
-        { id: 'models', label: 'Explore 3D Models' },
-        { id: 'explode', label: 'Explode View' },
-        { id: 'home', label: 'Home' }
+    // 2 grandes cartes à gauche
+    const mainCards = [
+        {
+            id: 'qa',
+            title: 'EXPLORE Q&A',
+            subtitle: 'TECHNICAL TRIVIA  •  HISTORICAL RECORDS  •  FAQ',
+            desc: 'Browse the interactive question and answer cards about F1 engineering, aerodynamics, and race history.',
+            x: 84, y: 274, w: 690, h: 196
+        },
+        {
+            id: 'models',
+            title: 'EXPLORE 3D MODELS',
+            subtitle: 'INTERACTIVE 3D VIEWER  •  MULTIPLE VEHICLES',
+            desc: 'Inspect high-fidelity Formula 1 cars, aerodynamic assemblies, and mechanical components.',
+            x: 84, y: 506, w: 690, h: 196
+        }
     ];
 
-    const btnX = 56;
-    const btnW = 360;
-    const btnH = 74;
-    const startY = 205;
-    const gap = 24;
-
-    function refreshRaycasters() {
-        ['hand-right', 'hand-left'].forEach((id) => {
-            const h = document.getElementById(id);
-            if (h && h.components && h.components.raycaster) {
-                h.components.raycaster.refreshObjects();
-            }
-        });
-    }
+    // 4 sous-modes empilés à droite
+    const subCards = [
+        {
+            id: 'explode',
+            title: 'EXPLODE VIEW',
+            desc: 'Deconstruct vehicle assembly into mechanical components.',
+            x: 822, y: 112, w: 482, h: 126
+        },
+        {
+            id: 'reset',
+            title: 'RESET VIEW',
+            desc: 'Restore default camera angle, zoom, and F1 orientation.',
+            x: 822, y: 268, w: 482, h: 126
+        },
+        {
+            id: 'rotate',
+            title: 'AUTO ROTATE',
+            desc: 'Toggle continuous 360° showcase turntable rotation.',
+            x: 822, y: 424, w: 482, h: 126
+        },
+        {
+            id: 'home',
+            title: 'HOME',
+            desc: 'Close all popups and return to the main overview.',
+            x: 822, y: 580, w: 482, h: 126
+        }
+    ];
 
     function render() {
         const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        ctx.fillStyle = 'rgba(8, 15, 22, 0.78)';
+        // 1. Fond sombre translucide (ou image de F1 si chargée)
+        ctx.fillStyle = 'rgba(4, 14, 22, 0.88)';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        const glow = ctx.createRadialGradient(CANVAS_W * 0.65, CANVAS_H * 0.45, 40, CANVAS_W * 0.65, CANVAS_H * 0.45, CANVAS_W * 0.55);
-        glow.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
+        if (bgImage) {
+            ctx.save();
+            ctx.globalAlpha = 0.28;
+            ctx.drawImage(bgImage, 0, 0, CANVAS_W, CANVAS_H);
+            ctx.restore();
+        }
+
+        // Lueur cyan subtile en fond
+        const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
+        glow.addColorStop(0, 'rgba(0, 225, 255, 0.12)');
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = `900 54px ${font}`;
-        ctx.textAlign = 'left';
-        ctx.fillText('FORMULA 1', 56, 108);
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.font = `600 20px ${font}`;
-        ctx.fillText('INTERACTIVE ARCHIVE', 58, 140);
-
-        buttons.forEach((b, i) => {
-            const y = startY + i * (btnH + gap);
-            const isActive = (b.id === 'explode') ? isExploded : (activeTab === b.id);
-            const displayLabel = (b.id === 'explode' && isExploded) ? 'Assemble' : b.label;
-
-            drawChamferedRect(ctx, btnX, y, btnW, btnH, 12);
-            ctx.fillStyle = isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
-            ctx.fill();
-            ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)';
-            ctx.lineWidth = isActive ? 3 : 2;
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `700 24px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(displayLabel.toUpperCase(), btnX + 26, y + 46);
-
+        // Grille technique très légère
+        ctx.strokeStyle = 'rgba(0, 225, 255, 0.05)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < CANVAS_W; gx += 48) {
             ctx.beginPath();
-            ctx.arc(btnX + btnW - 34, y + btnH / 2, 11, 0, Math.PI * 2);
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2.5;
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, CANVAS_H);
             ctx.stroke();
-            if (isActive) {
-                ctx.beginPath();
-                ctx.arc(btnX + btnW - 34, y + btnH / 2, 5, 0, Math.PI * 2);
-                ctx.fillStyle = '#38bdf8';
-                ctx.fill();
-            }
-        });
-
-        const rightX = 500;
-        const rightW = CANVAS_W - rightX - 64;
-        const centerX = rightX + rightW / 2;
-
-        ctx.textAlign = 'center';
-
-        if (activeTab === 'models') {
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = `900 46px ${font}`;
-            ctx.fillText('3D MODELS', centerX, 270);
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-            ctx.font = `400 26px ${font}`;
-            wrapText(ctx, 'Select a model to display it in front of you.', centerX, 345, rightW - 40, 40);
-        } else {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.font = `700 32px ${font}`;
-            ctx.fillText('WELCOME TO', centerX, 245);
-
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = `900 58px ${font}`;
-            ctx.fillText('FORMULA 1', centerX, 308);
-
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
-            ctx.font = `400 26px ${font}`;
-            wrapText(
-                ctx,
-                'Select "Explore Q&A" on the left to open the interactive cards deck.',
-                centerX,
-                388,
-                rightW - 40,
-                40
-            );
+        }
+        for (let gy = 0; gy < CANVAS_H; gy += 48) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(CANVAS_W, gy);
+            ctx.stroke();
         }
 
-        const quitX = 56;
-        const quitY = CANVAS_H - 108;
-        const quitW = 210;
-        const quitH = 60;
-        drawChamferedRect(ctx, quitX, quitY, quitW, quitH, 10);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+        // 2. Cadre principal HUD cyan biseauté
+        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
+        ctx.strokeStyle = 'rgba(0, 225, 255, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Accents épais dans les coins (style OVERRAPID)
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(20, 120, 10, 110);
+        ctx.fillRect(20, CANVAS_H - 230, 10, 110);
+        ctx.fillRect(140, 16, 180, 8);
+        ctx.fillRect(140, CANVAS_H - 24, 180, 8);
+
+        // 3. En-tête gauche : MODE SELECT
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 58px ${font}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('MODE SELECT', 88, 122);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `700 24px ${font}`;
+        ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 90, 162);
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+        ctx.font = `500 18px ${font}`;
+        ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 90, 206);
+
+        // Barre verticale cyan à gauche du titre
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(68, 76, 6, 94);
+
+        // 4. Grandes cartes gauche (EXPLORE Q&A / EXPLORE 3D MODELS)
+        mainCards.forEach((c) => {
+            const isActive = activeTab === c.id;
+
+            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 20);
+            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.22)' : 'rgba(7, 24, 38, 0.76)';
+            ctx.fill();
+            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.65)';
+            ctx.lineWidth = isActive ? 4 : 2.5;
+            ctx.stroke();
+
+            // Barre d'accent gauche sur la carte
+            ctx.fillStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.75)';
+            ctx.fillRect(c.x + 2, c.y + 42, 8, c.h - 84);
+
+            // Ligne d'accent cyan en haut à gauche
+            ctx.fillRect(c.x + 34, c.y - 4, 150, 7);
+
+            // Barre verticale interne avant le titre
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(c.x + 36, c.y + 38, 4, 62);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `900 40px ${font}`;
+            ctx.textAlign = 'left';
+            ctx.fillText(c.title, c.x + 58, c.y + 74);
+
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = `600 17px ${font}`;
+            ctx.fillText(c.subtitle, c.x + 58, c.y + 102);
+
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.font = `400 21px ${font}`;
+            wrapText(ctx, c.desc, c.x + 38, c.y + 138, c.w - 76, 28);
+        });
+
+        // 5. Cartes empilées droite (SELECT SUB MODE)
+        subCards.forEach((c) => {
+            let isActive = false;
+            let title = c.title;
+
+            if (c.id === 'explode') {
+                isActive = isExploded;
+                title = isExploded ? 'ASSEMBLE' : 'EXPLODE VIEW';
+            } else if (c.id === 'rotate') {
+                isActive = isAutoRotating;
+            } else if (c.id === 'home') {
+                isActive = activeTab === 'home';
+            }
+
+            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
+            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.22)' : 'rgba(7, 24, 38, 0.78)';
+            ctx.fill();
+            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.6)';
+            ctx.lineWidth = isActive ? 3.5 : 2;
+            ctx.stroke();
+
+            // Petit onglet "SELECT SUB MODE" en haut à gauche
+            ctx.fillStyle = '#00d8f5';
+            ctx.fillRect(c.x + 18, c.y - 3, 138, 6);
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = `700 13px ${font}`;
+            ctx.textAlign = 'left';
+            ctx.fillText('SELECT SUB MODE', c.x + 22, c.y + 24);
+
+            // Titre à gauche
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 27px ${font}`;
+            ctx.textAlign = 'left';
+            ctx.fillText(title, c.x + 26, c.y + 78);
+
+            // Séparateur vertical cyan
+            ctx.fillStyle = isActive ? '#00f5ff' : '#38bdf8';
+            ctx.fillRect(c.x + 216, c.y + 42, 4, 62);
+
+            // Description à droite
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+            ctx.font = `400 16px ${font}`;
+            wrapText(ctx, c.desc, c.x + 234, c.y + 62, c.w - 256, 22);
+        });
+
+        // 6. Bandeau vertical à droite : FORMULA 1 ARCHIVE
+        ctx.save();
+        drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
+        ctx.fillStyle = 'rgba(0, 215, 255, 0.14)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.strokeStyle = 'rgba(0, 225, 255, 0.65)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `700 22px ${font}`;
+        ctx.translate(CANVAS_W - 54, CANVAS_H / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = `800 20px ${font}`;
         ctx.textAlign = 'center';
-        ctx.fillText('<-  QUIT', quitX + quitW / 2, quitY + 38);
+        ctx.fillText('FORMULA 1 ARCHIVE', 0, 7);
+        ctx.restore();
 
         texture.needsUpdate = true;
         refreshRaycasters();
     }
 
-    buttons.forEach((b, i) => {
-        const y = startY + i * (btnH + gap);
+    // Actions des 2 grandes cartes
+    mainCards.forEach((c) => {
         createHitZone(menuEntity, {
-            x: btnX, y, w: btnW, h: btnH,
+            x: c.x, y: c.y, w: c.w, h: c.h,
+            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
-                if (b.id === 'explode') {
-                    isExploded = !isExploded;
-                    if (typeof window.setVueEclatee === 'function') {
-                        window.setVueEclatee(isExploded);
-                    } else {
-                        const assemblee = document.getElementById('f1-assemblee');
-                        const eclatee = document.getElementById('f1-eclatee');
-                        if (assemblee) assemblee.setAttribute('visible', !isExploded);
-                        if (eclatee) eclatee.setAttribute('visible', isExploded);
-                    }
-                    render();
-                    return;
-                }
-
-                activeTab = b.id;
-                if (b.id === 'qa') {
+                activeTab = c.id;
+                if (c.id === 'qa') {
                     if (qaPopup) qaPopup.open();
                     if (modelsPopup) modelsPopup.close();
-                } else if (b.id === 'models') {
+                } else if (c.id === 'models') {
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
                     if (modelsPopup) modelsPopup.open();
-                } else {
+                }
+                render();
+            }
+        });
+    });
+
+    // Actions des 4 cartes de droite
+    subCards.forEach((c) => {
+        createHitZone(menuEntity, {
+            x: c.x, y: c.y, w: c.w, h: c.h,
+            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
+            onClick: () => {
+                if (c.id === 'explode') {
+                    isExploded = !isExploded;
+                    if (typeof window.setVueEclatee === 'function') {
+                        window.setVueEclatee(isExploded);
+                    }
+                } else if (c.id === 'reset') {
+                    if (typeof window.resetF1View === 'function') {
+                        window.resetF1View();
+                        isAutoRotating = true;
+                    }
+                } else if (c.id === 'rotate') {
+                    isAutoRotating = !isAutoRotating;
+                    const f1Root = document.getElementById('f1-root');
+                    if (f1Root) {
+                        f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
+                    }
+                } else if (c.id === 'home') {
+                    activeTab = 'home';
                     if (qaPopup) qaPopup.close();
                     if (answerModal) answerModal.close();
                     if (modelsPopup) modelsPopup.close();
