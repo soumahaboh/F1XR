@@ -1,11 +1,10 @@
-// Composant Grip + Zoom (Manettes) & Pincement + Zoom + Rotation (Hand Tracking) + A (rotation) + X (Reset View)
+// Composant Grip + Zoom (Manettes) & Pincement + Rotation 360° (Hand Tracking) + A (rotation) + X (Reset View)
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
         maxScale: { type: 'number', default: 0.6 },
         zoomSpeed: { type: 'number', default: 0.25 },
-        defaultSpeed: { type: 'number', default: 12 },
-        handRotateSpeed: { type: 'number', default: 2.2 }
+        defaultSpeed: { type: 'number', default: 12 }
     },
 
     init: function () {
@@ -26,6 +25,7 @@ AFRAME.registerComponent('xr-manipulate', {
 
         this.grabber = null;
         this.isPinchGrab = false;
+        this.hasPrevPinchQuat = false;
         this.prevHandPos = new THREE.Vector3();
         this.prevHandQuat = new THREE.Quaternion();
         this.currHandPos = new THREE.Vector3();
@@ -72,6 +72,7 @@ AFRAME.registerComponent('xr-manipulate', {
             this.activeHands = [];
             this.pinchPositions.clear();
             this.grabber = null;
+            this.hasPrevPinchQuat = false;
             this.prevPinchAngleY = null;
             this.el.object3D.position.copy(this.initialPos);
             this.el.object3D.quaternion.copy(this.initialQuat);
@@ -103,6 +104,40 @@ AFRAME.registerComponent('xr-manipulate', {
         }
     },
 
+    // Récupère la rotation réelle du poignet WebXR (360° naturel)
+    getHandWristQuaternion: function (handEl, targetQuat) {
+        const sceneEl = this.el.sceneEl;
+        const renderer = sceneEl && sceneEl.renderer;
+        const frame = sceneEl && sceneEl.frame;
+        const comp = handEl && handEl.components && handEl.components['hand-tracking-controls'];
+        if (!renderer || !frame || !comp || !comp.controller) return false;
+
+        const refSpace = renderer.xr.getReferenceSpace();
+        if (!refSpace) return false;
+
+        // Cherche le joint 'wrist' sur le contrôleur de la main WebXR
+        const inputSources = renderer.xr.getSession() ? renderer.xr.getSession().inputSources : [];
+        const handedness = comp.data.hand;
+        let handInput = null;
+        for (let i = 0; i < inputSources.length; i++) {
+            if (inputSources[i].hand && inputSources[i].handedness === handedness) {
+                handInput = inputSources[i].hand;
+                break;
+            }
+        }
+        if (!handInput) return false;
+
+        const wrist = handInput.get('wrist');
+        if (!wrist) return false;
+
+        const pose = frame.getJointPose(wrist, refSpace);
+        if (!pose) return false;
+
+        const o = pose.transform.orientation;
+        targetQuat.set(o.x, o.y, o.z, o.w);
+        return true;
+    },
+
     onAButtonDown: function () {
         if (this.el.hasAttribute('auto-rotate')) {
             this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
@@ -119,6 +154,7 @@ AFRAME.registerComponent('xr-manipulate', {
     onControllerGrabStart: function (evt) {
         const hand = evt.target;
         this.isPinchGrab = false;
+        this.hasPrevPinchQuat = false;
         if (!this.activeHands.includes(hand)) this.activeHands.push(hand);
 
         if (this.el.hasAttribute('auto-rotate')) {
@@ -171,12 +207,13 @@ AFRAME.registerComponent('xr-manipulate', {
             this.grabber = hand;
             this.prevHandPos.copy(pos);
             this.prevPinchAngleY = null;
+            this.hasPrevPinchQuat = this.getHandWristQuaternion(hand, this.prevHandQuat);
         } else if (this.pinchPositions.size === 2) {
             const pts = Array.from(this.pinchPositions.values());
             this.initialDist = Math.max(0.01, pts[0].distanceTo(pts[1]));
             this.initialScale = this.el.object3D.scale.x;
-            // Angle initial entre les deux mains (pour la rotation façon volant)
             this.prevPinchAngleY = Math.atan2(pts[1].z - pts[0].z, pts[1].x - pts[0].x);
+            this.hasPrevPinchQuat = false;
         }
     },
 
@@ -195,11 +232,13 @@ AFRAME.registerComponent('xr-manipulate', {
         const hand = evt.target;
         this.pinchPositions.delete(hand);
         this.prevPinchAngleY = null;
+        this.hasPrevPinchQuat = false;
 
         if (this.pinchPositions.size === 1) {
             const [remainingHand, remainingPos] = this.pinchPositions.entries().next().value;
             this.grabber = remainingHand;
             this.prevHandPos.copy(remainingPos);
+            this.hasPrevPinchQuat = this.getHandWristQuaternion(remainingHand, this.prevHandQuat);
         } else if (this.pinchPositions.size === 0) {
             this.grabber = null;
             this.isPinchGrab = false;
@@ -248,13 +287,22 @@ AFRAME.registerComponent('xr-manipulate', {
                 }
                 this.prevPinchAngleY = currAngleY;
             } else if (this.pinchPositions.size === 1 && this.grabber) {
+                // Déplacement
                 const curr = this.pinchPositions.get(this.grabber);
                 if (curr) {
                     this.deltaPos.subVectors(curr, this.prevHandPos);
                     this.el.object3D.position.add(this.deltaPos);
-                    // Légère rotation horizontale en même temps si on glisse la main
-                    this.el.object3D.rotation.y += this.deltaPos.x * this.data.handRotateSpeed;
                     this.prevHandPos.copy(curr);
+                }
+                // Rotation 360° naturelle par le poignet (exactement comme le Grip manette)
+                if (this.getHandWristQuaternion(this.grabber, this.currHandQuat)) {
+                    if (this.hasPrevPinchQuat) {
+                        this.invPrevQuat.copy(this.prevHandQuat).invert();
+                        this.deltaQuat.copy(this.currHandQuat).multiply(this.invPrevQuat);
+                        this.el.object3D.quaternion.premultiply(this.deltaQuat);
+                    }
+                    this.prevHandQuat.copy(this.currHandQuat);
+                    this.hasPrevPinchQuat = true;
                 }
             }
             return;
