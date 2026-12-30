@@ -1,4 +1,4 @@
-// Composant Grip + Zoom (Manettes) & Pincement + Rotation 360° (Hand Tracking) + A (rotation) + X (Reset View)
+// Composant Grip + Zoom (Manettes) & Pincement + Rotation 360° (Hand Tracking) + A (rotation) + X (Reset View) + Masquage auto des gants bleus
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
@@ -35,6 +35,7 @@ AFRAME.registerComponent('xr-manipulate', {
         this.invPrevQuat = new THREE.Quaternion();
 
         this.thumbstickY = 0;
+        this.handsVisible = true;
 
         this.onControllerGrabStart = this.onControllerGrabStart.bind(this);
         this.onControllerGrabEnd = this.onControllerGrabEnd.bind(this);
@@ -248,6 +249,27 @@ AFRAME.registerComponent('xr-manipulate', {
     },
 
     tick: function (time, deltaTime) {
+        // Masque automatiquement les gants bleus dès que les manettes sont actives
+        const sceneEl = this.el.sceneEl;
+        const session = sceneEl && sceneEl.renderer && sceneEl.renderer.xr
+            ? (sceneEl.renderer.xr.getSession() || sceneEl.xrSession)
+            : null;
+        if (session && session.inputSources) {
+            let hasController = false;
+            let hasHand = false;
+            for (let i = 0; i < session.inputSources.length; i++) {
+                const src = session.inputSources[i];
+                if (src.hand) hasHand = true;
+                else if (src.targetRayMode === 'tracked-pointer') hasController = true;
+            }
+            const showHands = hasHand && !hasController;
+            if (showHands !== this.handsVisible) {
+                this.handsVisible = showHands;
+                if (this.rightTracking) this.rightTracking.setAttribute('visible', showHands);
+                if (this.leftTracking) this.leftTracking.setAttribute('visible', showHands);
+            }
+        }
+
         const dt = Math.min(deltaTime / 1000, 0.05);
 
         // 1. Zoom au joystick (manettes)
