@@ -23,6 +23,7 @@ export function applyPassthroughLevel(level, dimSphereEl) {
     const target = dimSphereEl || document.getElementById('dim-sphere');
     if (target) {
         target.setAttribute('material', 'opacity', clamped);
+        target.setAttribute('visible', clamped > 0.01);
     }
     return clamped;
 }
