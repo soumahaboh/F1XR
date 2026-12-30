@@ -1,14 +1,20 @@
-// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) sur #f1-root
+// Composant Grip (déplacer/tourner) + Zoom (joystick & deux mains) + Touche A (rotation)
 AFRAME.registerComponent('xr-manipulate', {
     schema: {
         minScale: { type: 'number', default: 0.05 },
         maxScale: { type: 'number', default: 0.6 },
-        zoomSpeed: { type: 'number', default: 0.25 }
+        zoomSpeed: { type: 'number', default: 0.25 },
+        defaultSpeed: { type: 'number', default: 12 }
     },
 
     init: function () {
         this.rightHand = document.getElementById('hand-right');
         this.leftHand = document.getElementById('hand-left');
+
+        // Sauvegarde de l'état de départ pour le Reset View
+        this.initialPos = this.el.object3D.position.clone();
+        this.initialQuat = this.el.object3D.quaternion.clone();
+        this.initialScaleVec = this.el.object3D.scale.clone();
 
         this.activeHands = [];
         this.initialDist = 0;
@@ -27,9 +33,14 @@ AFRAME.registerComponent('xr-manipulate', {
         // Joystick zoom
         this.thumbstickY = 0;
 
+        // Gestion simple / double appui sur A
+        this.lastAPress = 0;
+        this.doublePressDelay = 350; // ms
+
         this.onGripDown = this.onGripDown.bind(this);
         this.onGripUp = this.onGripUp.bind(this);
         this.onThumbstick = this.onThumbstick.bind(this);
+        this.onAButtonDown = this.onAButtonDown.bind(this);
 
         [this.rightHand, this.leftHand].forEach(hand => {
             if (!hand) return;
@@ -37,6 +48,22 @@ AFRAME.registerComponent('xr-manipulate', {
             hand.addEventListener('gripup', this.onGripUp);
             hand.addEventListener('thumbstickmoved', this.onThumbstick);
         });
+
+        if (this.rightHand) {
+            this.rightHand.addEventListener('abuttondown', this.onAButtonDown);
+        }
+
+        // Fonction globale appelable depuis le bouton UI "Reset View"
+        window.resetF1View = () => {
+            this.activeHands = [];
+            this.grabber = null;
+            this.el.object3D.position.copy(this.initialPos);
+            this.el.object3D.quaternion.copy(this.initialQuat);
+            this.el.object3D.scale.copy(this.initialScaleVec);
+            if (this.el.hasAttribute('auto-rotate')) {
+                this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
+            }
+        };
     },
 
     remove: function () {
@@ -46,6 +73,26 @@ AFRAME.registerComponent('xr-manipulate', {
             hand.removeEventListener('gripup', this.onGripUp);
             hand.removeEventListener('thumbstickmoved', this.onThumbstick);
         });
+        if (this.rightHand) {
+            this.rightHand.removeEventListener('abuttondown', this.onAButtonDown);
+        }
+    },
+
+    onAButtonDown: function () {
+        const now = performance.now();
+        if (now - this.lastAPress < this.doublePressDelay) {
+            // Double appui sur A : coupe la rotation
+            if (this.el.hasAttribute('auto-rotate')) {
+                this.el.setAttribute('auto-rotate', 'speed: 0');
+            }
+            this.lastAPress = 0;
+        } else {
+            // Simple appui sur A : active / relance la rotation douce
+            if (this.el.hasAttribute('auto-rotate')) {
+                this.el.setAttribute('auto-rotate', `speed: ${this.data.defaultSpeed}`);
+            }
+            this.lastAPress = now;
+        }
     },
 
     onGripDown: function (evt) {
@@ -89,14 +136,13 @@ AFRAME.registerComponent('xr-manipulate', {
     },
 
     onThumbstick: function (evt) {
-        // Axe Y : vers le haut (négatif) = zoom in, vers le bas (positif) = zoom out
         this.thumbstickY = Math.abs(evt.detail.y) > 0.15 ? -evt.detail.y : 0;
     },
 
     tick: function (time, deltaTime) {
         const dt = Math.min(deltaTime / 1000, 0.05);
 
-        // 1. Zoom au joystick (même sans tenir le Grip)
+        // 1. Zoom au joystick
         if (this.thumbstickY !== 0) {
             const s = this.el.object3D.scale.x;
             const next = THREE.MathUtils.clamp(
@@ -107,7 +153,7 @@ AFRAME.registerComponent('xr-manipulate', {
             this.el.object3D.scale.set(next, next, next);
         }
 
-        // 2. Zoom à deux mains (les 2 grips enfoncés)
+        // 2. Zoom à deux mains
         if (this.activeHands.length === 2) {
             const p1 = new THREE.Vector3();
             const p2 = new THREE.Vector3();
@@ -129,11 +175,9 @@ AFRAME.registerComponent('xr-manipulate', {
             this.grabber.object3D.getWorldPosition(this.currHandPos);
             this.grabber.object3D.getWorldQuaternion(this.currHandQuat);
 
-            // Déplacement
             this.deltaPos.subVectors(this.currHandPos, this.prevHandPos);
             this.el.object3D.position.add(this.deltaPos);
 
-            // Rotation
             this.invPrevQuat.copy(this.prevHandQuat).invert();
             this.deltaQuat.copy(this.currHandQuat).multiply(this.invPrevQuat);
             this.el.object3D.quaternion.premultiply(this.deltaQuat);
