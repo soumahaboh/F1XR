@@ -1,7 +1,6 @@
 // Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
 
-import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js';
-
+import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js?v=1';
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
     const boxRatio = w / h;

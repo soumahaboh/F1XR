@@ -4,8 +4,7 @@ import { initLaserDetection } from './laser.js';
 import { initGrip } from './grip.js';
 import { initInspect } from './inspect.js';
 import { initQaMenu } from './qaMenu.js?v=5';
-import { getPassthroughLevel, applyPassthroughLevel } from '../../share/passthroughSlider.js';
-
+import { getPassthroughLevel, applyPassthroughLevel } from '../../share/passthroughSlider.js?v=1';
 const sceneEl = document.querySelector('a-scene');
 const btnArTop = document.getElementById('btn-ar-top');
 const f1Root = document.getElementById('f1-root');
