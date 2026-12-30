@@ -1,4 +1,4 @@
-// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (colonnes gauche/droite, Open Sans, bg_f1.jpg)
+// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (sans traits verticaux, fond plus transparent)
 
 import { initModelsPopup } from './modelsPopup.js';
 import { initQaPopup } from './qaPopup.js';
@@ -217,108 +217,82 @@ export function initQaMenu({ sceneEl }) {
         const font = '"Open Sans", "Segoe UI", Roboto, sans-serif';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond sombre translucide + image F1
-        ctx.fillStyle = 'rgba(4, 14, 22, 0.88)';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        // 1. Fond beaucoup plus transparent + image F1 légère
+        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
+        ctx.fillStyle = 'rgba(4, 14, 22, 0.34)';
+        ctx.fill();
 
         if (bgImage) {
             ctx.save();
-            ctx.globalAlpha = 0.28;
+            drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
+            ctx.clip();
+            ctx.globalAlpha = 0.14;
             ctx.drawImage(bgImage, 0, 0, CANVAS_W, CANVAS_H);
             ctx.restore();
         }
 
         // Lueur cyan subtile en fond
         const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
-        glow.addColorStop(0, 'rgba(0, 225, 255, 0.12)');
+        glow.addColorStop(0, 'rgba(0, 225, 255, 0.08)');
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Grille technique très légère
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.05)';
-        ctx.lineWidth = 1;
-        for (let gx = 0; gx < CANVAS_W; gx += 48) {
-            ctx.beginPath();
-            ctx.moveTo(gx, 0);
-            ctx.lineTo(gx, CANVAS_H);
-            ctx.stroke();
-        }
-        for (let gy = 0; gy < CANVAS_H; gy += 48) {
-            ctx.beginPath();
-            ctx.moveTo(0, gy);
-            ctx.lineTo(CANVAS_W, gy);
-            ctx.stroke();
-        }
-
         // 2. Cadre principal HUD cyan biseauté
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.85)';
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0, 225, 255, 0.78)';
+        ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        // Accents épais dans les coins
+        // Accents horizontaux fins
         ctx.fillStyle = '#00e5ff';
-        ctx.fillRect(20, 120, 10, 110);
-        ctx.fillRect(20, CANVAS_H - 230, 10, 110);
-        ctx.fillRect(140, 16, 180, 8);
-        ctx.fillRect(140, CANVAS_H - 24, 180, 8);
+        ctx.fillRect(140, 17, 180, 6);
+        ctx.fillRect(140, CANVAS_H - 23, 180, 6);
 
-        // 3. En-tête gauche : MODE SELECT
+        // 3. En-tête gauche : MODE SELECT (sans trait vertical)
         ctx.fillStyle = '#ffffff';
         ctx.font = `800 58px ${font}`;
         ctx.textAlign = 'left';
-        ctx.fillText('MODE SELECT', 88, 122);
+        ctx.fillText('MODE SELECT', 84, 122);
 
         ctx.fillStyle = '#38bdf8';
         ctx.font = `700 24px ${font}`;
-        ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 90, 162);
+        ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 84, 162);
 
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.80)';
         ctx.font = `500 18px ${font}`;
-        ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 90, 206);
+        ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
 
-        // Barre verticale cyan à gauche du titre
-        ctx.fillStyle = '#00e5ff';
-        ctx.fillRect(68, 76, 6, 94);
-
-        // 4. Grandes cartes gauche (EXPLORE Q&A / EXPLORE 3D MODELS)
+        // 4. Grandes cartes gauche (sans traits verticaux, fond plus transparent)
         mainCards.forEach((c) => {
             const isActive = activeTab === c.id;
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 20);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.22)' : 'rgba(7, 24, 38, 0.76)';
+            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
             ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.65)';
-            ctx.lineWidth = isActive ? 4 : 2.5;
+            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
+            ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
-            // Barre d'accent gauche sur la carte
-            ctx.fillStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.75)';
-            ctx.fillRect(c.x + 2, c.y + 42, 8, c.h - 84);
-
             // Ligne d'accent cyan en haut à gauche
-            ctx.fillRect(c.x + 34, c.y - 4, 150, 7);
-
-            // Barre verticale interne avant le titre
-            ctx.fillStyle = '#38bdf8';
-            ctx.fillRect(c.x + 36, c.y + 38, 4, 62);
+            ctx.fillStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.78)';
+            ctx.fillRect(c.x + 34, c.y - 3, 150, 5);
 
             ctx.fillStyle = '#ffffff';
             ctx.font = `800 40px ${font}`;
             ctx.textAlign = 'left';
-            ctx.fillText(c.title, c.x + 58, c.y + 74);
+            ctx.fillText(c.title, c.x + 38, c.y + 74);
 
             ctx.fillStyle = '#7dd3fc';
             ctx.font = `600 17px ${font}`;
-            ctx.fillText(c.subtitle, c.x + 58, c.y + 102);
+            ctx.fillText(c.subtitle, c.x + 38, c.y + 104);
 
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
             ctx.font = `400 21px ${font}`;
-            wrapText(ctx, c.desc, c.x + 38, c.y + 138, c.w - 76, 28);
+            wrapText(ctx, c.desc, c.x + 38, c.y + 140, c.w - 76, 28);
         });
 
-        // 5. Cartes empilées droite (SELECT SUB MODE)
+        // 5. Cartes empilées droite (sans séparateur vertical, titres dégagés)
         subCards.forEach((c) => {
             let isActive = false;
             let title = c.title;
@@ -333,42 +307,38 @@ export function initQaMenu({ sceneEl }) {
             }
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.22)' : 'rgba(7, 24, 38, 0.78)';
+            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
             ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.6)';
+            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
             ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
             // Petit onglet "SELECT SUB MODE" en haut à gauche
             ctx.fillStyle = '#00d8f5';
-            ctx.fillRect(c.x + 18, c.y - 3, 138, 6);
+            ctx.fillRect(c.x + 18, c.y - 3, 138, 5);
             ctx.fillStyle = '#7dd3fc';
             ctx.font = `700 13px ${font}`;
             ctx.textAlign = 'left';
-            ctx.fillText('SELECT SUB MODE', c.x + 22, c.y + 24);
+            ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
 
-            // Titre à gauche
+            // Titre bien dégagé à gauche
             ctx.fillStyle = '#ffffff';
-            ctx.font = `800 27px ${font}`;
+            ctx.font = `800 25px ${font}`;
             ctx.textAlign = 'left';
-            ctx.fillText(title, c.x + 26, c.y + 78);
+            ctx.fillText(title, c.x + 24, c.y + 78);
 
-            // Séparateur vertical cyan
-            ctx.fillStyle = isActive ? '#00f5ff' : '#38bdf8';
-            ctx.fillRect(c.x + 216, c.y + 42, 4, 62);
-
-            // Description à droite
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-            ctx.font = `400 16px ${font}`;
-            wrapText(ctx, c.desc, c.x + 234, c.y + 62, c.w - 256, 22);
+            // Description à droite (sans trait qui la coupe)
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.font = `400 15px ${font}`;
+            wrapText(ctx, c.desc, c.x + 236, c.y + 58, c.w - 256, 21);
         });
 
         // 6. Bandeau vertical à droite : FORMULA 1 ARCHIVE
         ctx.save();
         drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
-        ctx.fillStyle = 'rgba(0, 215, 255, 0.14)';
+        ctx.fillStyle = 'rgba(0, 215, 255, 0.12)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.65)';
+        ctx.strokeStyle = 'rgba(0, 225, 255, 0.58)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
@@ -439,7 +409,6 @@ export function initQaMenu({ sceneEl }) {
 
     render();
 
-    // Redessine dès qu'Open Sans est chargée en mémoire
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => render());
     }
