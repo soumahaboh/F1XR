@@ -1,4 +1,4 @@
-// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (colonnes gauche/droite, 100% Canvas 2D interactif)
+// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (colonnes gauche/droite, Open Sans, bg_f1.jpg)
 
 import { initModelsPopup } from './modelsPopup.js';
 import { initQaPopup } from './qaPopup.js';
@@ -80,14 +80,13 @@ export function initQaMenu({ sceneEl }) {
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    // Image de fond F1 optionnelle (remplace le chemin quand tu auras ton image)
+    // Image de fond F1
     let bgImage = null;
     const bgLoader = new Image();
     bgLoader.onload = () => {
         bgImage = bgLoader;
         render();
     };
-    // Décommente et mets ton image ici plus tard :
     bgLoader.src = 'assets/bg_f1.jpg';
 
     const answerModal = initQaAnswerModal({ sceneEl });
@@ -215,10 +214,10 @@ export function initQaMenu({ sceneEl }) {
     ];
 
     function render() {
-        const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
+        const font = '"Open Sans", "Segoe UI", Roboto, sans-serif';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond sombre translucide (ou image de F1 si chargée)
+        // 1. Fond sombre translucide + image F1
         ctx.fillStyle = 'rgba(4, 14, 22, 0.88)';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -258,7 +257,7 @@ export function initQaMenu({ sceneEl }) {
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        // Accents épais dans les coins (style OVERRAPID)
+        // Accents épais dans les coins
         ctx.fillStyle = '#00e5ff';
         ctx.fillRect(20, 120, 10, 110);
         ctx.fillRect(20, CANVAS_H - 230, 10, 110);
@@ -267,7 +266,7 @@ export function initQaMenu({ sceneEl }) {
 
         // 3. En-tête gauche : MODE SELECT
         ctx.fillStyle = '#ffffff';
-        ctx.font = `900 58px ${font}`;
+        ctx.font = `800 58px ${font}`;
         ctx.textAlign = 'left';
         ctx.fillText('MODE SELECT', 88, 122);
 
@@ -306,7 +305,7 @@ export function initQaMenu({ sceneEl }) {
             ctx.fillRect(c.x + 36, c.y + 38, 4, 62);
 
             ctx.fillStyle = '#ffffff';
-            ctx.font = `900 40px ${font}`;
+            ctx.font = `800 40px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText(c.title, c.x + 58, c.y + 74);
 
@@ -439,5 +438,11 @@ export function initQaMenu({ sceneEl }) {
     });
 
     render();
+
+    // Redessine dès qu'Open Sans est chargée en mémoire
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => render());
+    }
+
     return menuEntity;
 }
