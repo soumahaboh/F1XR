@@ -1,6 +1,6 @@
 // share/uiTheme.js — Système de thème à 3 niveaux générés depuis une seule couleur de base
 
-const BASE_COLOR = '#00e5ff'; // <-- Change juste cette ligne (ex: '#00e676' pour vert)
+const BASE_COLOR = '#002fff'; // <-- Change juste cette ligne (ex: '#00e676' pour vert)
 
 function hexToRgb(hex) {
     const clean = hex.replace('#', '');
