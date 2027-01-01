@@ -365,6 +365,20 @@ export function initF1Menu({ sceneEl }) {
         refreshRaycasters();
     }
 
+    function open() {
+        menuEntity.setAttribute('visible', 'true');
+        setHitZonesActive(true);
+        render();
+    }
+
+    function close() {
+        if (f1QuestionCards) f1QuestionCards.close();
+        if (otherF1Model) otherF1Model.close();
+        if (f1AnswerCard) f1AnswerCard.close();
+        menuEntity.setAttribute('visible', 'false');
+        setHitZonesActive(false);
+    }
+
     // Actions des 2 grandes cartes
     mainCards.forEach((c) => {
         const hz = createHitZone(menuEntity, {
@@ -409,11 +423,7 @@ export function initF1Menu({ sceneEl }) {
                         f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
                     }
                 } else if (c.id === 'home') {
-                    if (f1QuestionCards) f1QuestionCards.close();
-                    if (otherF1Model) otherF1Model.close();
-                    if (f1AnswerCard) f1AnswerCard.close();
-                    menuEntity.setAttribute('visible', 'false');
-                    setHitZonesActive(false);
+                    close();
                     window.dispatchEvent(new CustomEvent('hub:return-home'));
                     return;
                 }
@@ -426,5 +436,9 @@ export function initF1Menu({ sceneEl }) {
     render();
     onFontReady(() => render());
 
-    return menuEntity;
+    return {
+        el: menuEntity,
+        open,
+        close
+    };
 }
