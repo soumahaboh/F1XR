@@ -156,7 +156,9 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.fill();
         ctx.clip(); // Découpe la grille à l'intérieur du cadre biseauté
 
-        // Grille technique de fond
+        // Grille technique de fond (allégée pour laisser ressortir les F1)
+        ctx.save();
+        ctx.globalAlpha = 0.25; // <-- 0.2 encore plus discret, 0 pour retirer complètement
         ctx.strokeStyle = UI_THEME.ultraLight;
         ctx.lineWidth = 1.5;
         const stepGrid = 44;
@@ -172,6 +174,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             ctx.lineTo(W - 4, gy);
             ctx.stroke();
         }
+        ctx.restore();
 
         // Lueur radiale centrale discrète
         const glow = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.55);
@@ -281,7 +284,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             // Cadre de la carte transparent (contour uniquement, sans fond)
             drawChamferRect(x, y, cardW, cardH, 16);
             ctx.lineWidth = 2.5;
-            ctx.strokeStyle = UI_THEME.text;
+            ctx.strokeStyle = UI_THEME.light;
             ctx.stroke();
 
 
