@@ -1,4 +1,4 @@
-// js/showcase.js
+// js/f1Rotate.js
 AFRAME.registerComponent('auto-rotate', {
     schema: {
         speed: { type: 'number', default: 12 }, // degrés par seconde

@@ -1,5 +1,7 @@
-// js/qaPopup.js — Pop-up Q&A en cartes verticales avec défilement horizontal fluide (420 ms)
+// js/f1QuestionCards.js — Pop-up Q&A en cartes verticales avec défilement horizontal fluide (420 ms)
 // Chaque carte possède son propre bouton SEE ANSWER en bas
+
+import { UI_FONT, onFontReady } from '../../share/fonts.js';
 
 const PLACEHOLDER_CARDS = [
     {
@@ -76,7 +78,7 @@ function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, o
     return btn;
 }
 
-export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = null }) {
+export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = null }) {
     if (!sceneEl) return null;
 
     const CANVAS_W = 1400;
@@ -85,11 +87,11 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     const PLANE_H = 1.03;
     const VISIBLE_COUNT = 4;
 
-    const popupEntity = document.createElement('a-entity');
-    popupEntity.setAttribute('id', 'qa-popup');
-    popupEntity.setAttribute('position', '0 1.25 -1.42');
-    popupEntity.setAttribute('visible', 'false');
-    sceneEl.appendChild(popupEntity);
+    const cardsEntity = document.createElement('a-entity');
+    cardsEntity.setAttribute('id', 'f1-question-cards');
+    cardsEntity.setAttribute('position', '0 1.25 -1.42');
+    cardsEntity.setAttribute('visible', 'false');
+    sceneEl.appendChild(cardsEntity);
 
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
@@ -104,7 +106,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
         transparent: true,
         depthWrite: false
     });
-    popupEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+    cardsEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
     // Dimensions des cartes (partagées entre le dessin et les hit zones)
     const cardW = 266;
@@ -175,7 +177,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     }
 
     function render() {
-        const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
+        const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
         // 1. Fond sombre
@@ -345,7 +347,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
             clearInterval(animTimer);
             animTimer = null;
         }
-        popupEntity.setAttribute('visible', 'true');
+        cardsEntity.setAttribute('visible', 'true');
         setInteractive(true);
         render();
     }
@@ -355,19 +357,19 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
             clearInterval(animTimer);
             animTimer = null;
         }
-        popupEntity.setAttribute('visible', 'false');
+        cardsEntity.setAttribute('visible', 'false');
         setInteractive(false);
     }
 
     // Hit zone : CLOSE X
-    hitZones.push(createHitZone(popupEntity, {
+    hitZones.push(createHitZone(cardsEntity, {
         x: CANVAS_W - 150, y: 34, w: 114, h: 50,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: close
     }));
 
     // Hit zone : flèche gauche <
-    hitZones.push(createHitZone(popupEntity, {
+    hitZones.push(createHitZone(cardsEntity, {
         x: 26, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
@@ -379,7 +381,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     }));
 
     // Hit zone : flèche droite >
-    hitZones.push(createHitZone(popupEntity, {
+    hitZones.push(createHitZone(cardsEntity, {
         x: CANVAS_W - 26 - 58, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: () => {
@@ -394,7 +396,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     for (let i = 0; i < VISIBLE_COUNT; i++) {
         const bx = startX + i * step + 22;
         const by = cardY + cardBtnOffsetY;
-        hitZones.push(createHitZone(popupEntity, {
+        hitZones.push(createHitZone(cardsEntity, {
             x: bx, y: by, w: cardBtnW, h: cardBtnH,
             canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
@@ -408,6 +410,7 @@ export function initQaPopup({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = 
     }
 
     render();
+    onFontReady(() => render());
 
-    return { el: popupEntity, open, close };
+    return { el: cardsEntity, open, close };
 }

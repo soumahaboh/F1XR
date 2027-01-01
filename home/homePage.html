@@ -3,30 +3,56 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>F1 WebXR - Modulaire</title>
+    <title>XR Archive — Home</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-    <script src="js/showcase.js"></script>
-    <script src="js/uiPanel.js?v=4"></script>
-    <script src="js/annotations.js?v=1"></script>
-    <script src="js/interaction.js?v=8"></script>
+    <!-- Composants F1 chargés dans la même scène -->
+    <script src="../f1/js/f1Rotate.js"></script>
+    <script src="../f1/js/annotation.js"></script>
+    <script src="../f1/js/interaction.js"></script>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #050c14;
+            font-family: "Open Sans", sans-serif;
+        }
+
+        #btn-ar {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 9999;
+            padding: 10px 18px;
+            background: rgba(0, 220, 255, 0.2);
+            border: 2px solid #00e5ff;
+            color: #ffffff;
+            font-family: "Open Sans", sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+        }
+    </style>
 </head>
 
 <body>
-    <button id="btn-ar-top">PASSER EN AR (Realite Mixte)</button>
+    <button id="btn-ar">PASSER EN AR (PASSTHROUGH)</button>
 
-    <a-scene xr-mode-ui="enabled: false;" webxr="optionalFeatures: hit-test, local-floor, hand-tracking;"
+    <a-scene xr-mode-ui="enabled: true;" webxr="optionalFeatures: hit-test, local-floor, hand-tracking;"
         renderer="alpha: true; antialias: false; precision: mediump;" cursor="rayOrigin: mouse"
         raycaster="objects: .cliquable">
 
-        <!-- Préchargement unique en mémoire des deux modèles -->
+        <!-- Préchargement unique des modèles F1 -->
         <a-assets timeout="30000">
-            <a-asset-item id="f1-assemblee-asset" src="f1.glb"></a-asset-item>
-            <a-asset-item id="f1-eclatee-asset" src="f1_eclatee.glb"></a-asset-item>
+            <a-asset-item id="f1-assemblee-asset" src="../f1/f1.glb"></a-asset-item>
+            <a-asset-item id="f1-eclatee-asset" src="../f1/f1_eclatee.glb"></a-asset-item>
         </a-assets>
 
         <!-- Voile d'assombrissement du passthrough -->
@@ -37,39 +63,23 @@
         <a-light type="ambient" intensity="1.2"></a-light>
         <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
 
-        <!-- Modèle F1 (conteneur commun avec rotation auto + Grip/Zoom/Hand Tracking) -->
-        <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
-            <!-- Anneau lumineux de transition (caché au repos) -->
-            <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
-                scale="0.1 0.1 0.1"
-                material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
-                visible="false"></a-ring>
-
-            <!-- Voiture assemblée (visible au démarrage, les annotations sont injectées ici) -->
-            <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
-            <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
-            <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
-        </a-entity>
-
-        <!-- Panneau d'informations style Cosmic XR (masqué) -->
-        <a-entity id="info-panel" visible="false" position="0.78 1.02 -1.0" rotation="0 -18 0" glass-panel></a-entity>
-
-        <!-- Ancien dock masqué définitivement -->
-        <a-entity id="main-dock" visible="false" position="0 0.50 -0.88" rotation="-22 0 0">
-            <a-entity dock-bg position="0 0 -0.005"></a-entity>
-            <a-entity id="btn-explode" position="-0.48 0 0"
-                dock-button="label: Vue eclatee; highlight: true"></a-entity>
-            <a-entity id="btn-info" position="-0.24 0 0" dock-button="label: Infos"></a-entity>
-            <a-entity id="btn-back" position="0 0 0" dock-button="label: Retour"></a-entity>
-            <a-entity id="btn-menu" position="0.24 0 0" dock-button="label: Menu"></a-entity>
-            <a-entity id="btn-quit" position="0.48 0 0" dock-button="label: Quitter"></a-entity>
+        <!-- Conteneur des modules (f1, puis futurs ADN, ARN...) -->
+        <a-entity id="module-container" visible="false">
+            <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
+                <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
+                    scale="0.1 0.1 0.1"
+                    material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
+                    visible="false"></a-ring>
+                <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
+                <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
+            </a-entity>
         </a-entity>
 
         <!-- Contrôleurs Meta Quest 3 -->
         <a-entity id="hand-right" laser-controls="hand: right" raycaster="objects: .cliquable"></a-entity>
         <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
 
-        <!-- Hand Tracking Meta Quest 3 (mains nues) -->
+        <!-- Hand Tracking Meta Quest 3 -->
         <a-entity id="hand-right-tracking" hand-tracking-controls="hand: right; modelColor: #00f5ff;"
             raycaster="objects: .cliquable"></a-entity>
         <a-entity id="hand-left-tracking" hand-tracking-controls="hand: left; modelColor: #00f5ff;"
@@ -80,7 +90,6 @@
         let isTransitioning = false;
         let currentVueEclatee = false;
 
-        // Animation fluide avec impulsion lumineuse entre vue assemblée et vue éclatée
         window.setVueEclatee = function (active) {
             const assemblee = document.getElementById('f1-assemblee');
             const eclatee = document.getElementById('f1-eclatee');
@@ -145,7 +154,47 @@
             }, 180);
         };
     </script>
-    <script type="module" src="js/main.js?v=10"></script>
+
+    <script type="module">
+        import { initHomeMenu } from './js/homeMenu.js';
+
+        const sceneEl = document.querySelector('a-scene');
+        const btnAr = document.getElementById('btn-ar');
+        let f1Loaded = false;
+
+        if (btnAr && sceneEl) {
+            btnAr.addEventListener('click', () => {
+                sceneEl.enterAR();
+            });
+        }
+
+        function start() {
+            initHomeMenu({
+                sceneEl,
+                onSelectItem: async (item) => {
+                    if (!item || !item.url) return;
+
+                    // Si c'est la F1, on l'affiche dans la même scène (zéro coupure de passthrough)
+                    if (item.url.includes('f1') || item.url.includes('F1XR')) {
+                        if (!f1Loaded) {
+                            f1Loaded = true;
+                            await import('../f1/js/mainF1.js');
+                        }
+                        return;
+                    }
+
+                    // Fallback pour les futurs modules non encore intégrés en SPA
+                    window.location.href = item.url;
+                }
+            });
+        }
+
+        if (sceneEl.hasLoaded) {
+            start();
+        } else {
+            sceneEl.addEventListener('loaded', start);
+        }
+    </script>
 </body>
 
 </html>

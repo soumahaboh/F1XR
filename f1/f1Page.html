@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>XR Archive — F1</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <script src="js/f1Rotate.js"></script>
+    <script src="js/annotation.js"></script>
+    <script src="js/interaction.js"></script>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #050c14;
+            font-family: "Open Sans", sans-serif;
+        }
+
+        #btn-ar-top {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 9999;
+            padding: 10px 18px;
+            background: rgba(0, 220, 255, 0.2);
+            border: 2px solid #00e5ff;
+            color: #ffffff;
+            font-family: "Open Sans", sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <button id="btn-ar-top">PASSER EN AR (Réalité Mixte)</button>
+
+    <a-scene xr-mode-ui="enabled: false;" webxr="optionalFeatures: hit-test, local-floor, hand-tracking;"
+        renderer="alpha: true; antialias: false; precision: mediump;" cursor="rayOrigin: mouse"
+        raycaster="objects: .cliquable">
+
+        <!-- Préchargement unique en mémoire des deux modèles -->
+        <a-assets timeout="30000">
+            <a-asset-item id="f1-assemblee-asset" src="f1.glb"></a-asset-item>
+            <a-asset-item id="f1-eclatee-asset" src="f1_eclatee.glb"></a-asset-item>
+        </a-assets>
+
+        <!-- Voile d'assombrissement du passthrough -->
+        <a-sphere id="dim-sphere" radius="12"
+            material="color: #000000; opacity: 0.95; transparent: true; side: back; depthWrite: false; shader: flat;"></a-sphere>
+
+        <!-- Lumières -->
+        <a-light type="ambient" intensity="1.2"></a-light>
+        <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
+
+        <!-- Modèle F1 (conteneur commun avec rotation auto + Grip/Zoom/Hand Tracking) -->
+        <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
+            <!-- Anneau lumineux de transition (caché au repos) -->
+            <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
+                scale="0.1 0.1 0.1"
+                material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
+                visible="false"></a-ring>
+
+            <!-- Voiture assemblée (visible au démarrage, les annotations sont injectées ici) -->
+            <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
+            <!-- Voiture éclatée (préchargée mais cachée au démarrage) -->
+            <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
+        </a-entity>
+
+        <!-- Contrôleurs Meta Quest 3 -->
+        <a-entity id="hand-right" laser-controls="hand: right" raycaster="objects: .cliquable"></a-entity>
+        <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
+
+        <!-- Hand Tracking Meta Quest 3 (mains nues) -->
+        <a-entity id="hand-right-tracking" hand-tracking-controls="hand: right; modelColor: #00f5ff;"
+            raycaster="objects: .cliquable"></a-entity>
+        <a-entity id="hand-left-tracking" hand-tracking-controls="hand: left; modelColor: #00f5ff;"
+            raycaster="objects: .cliquable"></a-entity>
+    </a-scene>
+
+    <script>
+        let isTransitioning = false;
+        let currentVueEclatee = false;
+
+        // Animation fluide avec impulsion lumineuse entre vue assemblée et vue éclatée
+        window.setVueEclatee = function (active) {
+            const assemblee = document.getElementById('f1-assemblee');
+            const eclatee = document.getElementById('f1-eclatee');
+            const pulse = document.getElementById('explode-pulse');
+            if (!assemblee || !eclatee) return;
+
+            if (isTransitioning || active === currentVueEclatee) return;
+            isTransitioning = true;
+            currentVueEclatee = active;
+
+            const outgoing = active ? assemblee : eclatee;
+            const incoming = active ? eclatee : assemblee;
+
+            if (pulse) {
+                pulse.setAttribute('visible', true);
+                pulse.setAttribute('scale', '0.5 0.5 0.5');
+                pulse.setAttribute('material', 'opacity', 0.85);
+                pulse.setAttribute('animation__scale', {
+                    property: 'scale',
+                    to: '5.5 5.5 5.5',
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+                pulse.setAttribute('animation__fade', {
+                    property: 'material.opacity',
+                    to: 0,
+                    dur: 550,
+                    easing: 'easeOutQuad'
+                });
+            }
+
+            outgoing.setAttribute('animation__out', {
+                property: 'scale',
+                to: '0.88 0.88 0.88',
+                dur: 180,
+                easing: 'easeInQuad'
+            });
+
+            setTimeout(() => {
+                outgoing.setAttribute('visible', false);
+                outgoing.setAttribute('scale', '1 1 1');
+                outgoing.removeAttribute('animation__out');
+
+                incoming.setAttribute('scale', '0.88 0.88 0.88');
+                incoming.setAttribute('visible', true);
+                incoming.setAttribute('animation__in', {
+                    property: 'scale',
+                    to: '1 1 1',
+                    dur: 340,
+                    easing: 'easeOutBack'
+                });
+
+                setTimeout(() => {
+                    incoming.removeAttribute('animation__in');
+                    if (pulse) {
+                        pulse.setAttribute('visible', false);
+                        pulse.removeAttribute('animation__scale');
+                        pulse.removeAttribute('animation__fade');
+                    }
+                    isTransitioning = false;
+                }, 360);
+            }, 180);
+        };
+    </script>
+    <script type="module" src="js/mainF1.js"></script>
+</body>
+
+</html>

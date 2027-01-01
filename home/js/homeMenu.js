@@ -1,7 +1,8 @@
-// Home/js/hubMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
-// Préparé pour fonctionner en page unique (SPA) : appelle les modules (F1XR, ADN, ARN...) sans couper le passthrough.
+// js/homeMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
+// Préparé pour fonctionner en page unique (SPA) : appelle les modules (f1, ADN, ARN...) sans couper le passthrough.
 
 import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js?v=1';
+import { UI_FONT, onFontReady } from '../../share/fonts.js';
 
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
@@ -32,7 +33,7 @@ function drawChamferedRect(ctx, x, y, w, h, cut = 10) {
     ctx.closePath();
 }
 
-export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
+export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
     if (!sceneEl) return null;
 
     // Dimensions optimisées pour le FOV confortable de la Quest 3
@@ -77,11 +78,11 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
     applyPassthroughLevel(dimLevel);
 
     const menuEntity = document.createElement('a-entity');
-    menuEntity.setAttribute('id', 'hub-menu');
+    menuEntity.setAttribute('id', 'home-menu');
     menuEntity.setAttribute('position', '0 1.28 -1.65');
     sceneEl.appendChild(menuEntity);
 
-    // Conteneur unique où seront affichées les fenêtres des modules (F1XR, ADN, ARN...)
+    // Conteneur unique où seront affichées les fenêtres des modules (f1, ADN, ARN...)
     let moduleContainer = document.getElementById('module-container');
     if (!moduleContainer) {
         moduleContainer = document.createElement('a-entity');
@@ -161,7 +162,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         close();
         moduleContainer.setAttribute('visible', 'true');
 
-        // Notifie la page principale pour charger/afficher la fenêtre demandée (F1XR, ADN, ARN...)
+        // Notifie la page principale pour charger/afficher la fenêtre demandée (f1, ADN, ARN...)
         if (typeof onSelectItem === 'function') {
             onSelectItem(item, moduleContainer);
         }
@@ -283,7 +284,7 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         ctx.fill();
 
         // Texte "QUITTER"
-        ctx.font = '600 22px "Open Sans", "Segoe UI", sans-serif';
+        ctx.font = `600 22px ${UI_FONT}`;
         ctx.fillStyle = '#e6fbff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -471,11 +472,12 @@ export function initHubMenu({ sceneEl, onSelectItem, onExit }) {
         setHitZonesActive(false);
     }
 
-    // Permet à n'importe quel module (F1XR, ADN, ARN...) de revenir au menu Home sans recharger la page
+    // Permet à n'importe quel module (f1, ADN, ARN...) de revenir au menu Home sans recharger la page
     window.addEventListener('hub:return-home', returnHome);
 
     bindJoystickScroll();
     loadCatalog();
+    onFontReady(() => render());
 
     return {
         el: menuEntity,

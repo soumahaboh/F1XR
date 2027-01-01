@@ -1,8 +1,9 @@
-// js/qaMenu.js — Menu MODE SELECT style HUD sci-fi (sans traits verticaux, fond plus transparent)
+// js/f1Menu.js — Menu MODE SELECT style HUD sci-fi (sans traits verticaux, fond plus transparent)
 
-import { initModelsPopup } from './modelsPopup.js';
-import { initQaPopup } from './qaPopup.js';
-import { initQaAnswerModal } from './qaAnswerModal.js';
+import { initOtherF1Model } from './otherF1Model.js';
+import { initF1QuestionCards } from './f1QuestionCards.js';
+import { initF1AnswerCard } from './f1AnswerCard.js';
+import { UI_FONT, onFontReady } from '../../share/fonts.js';
 
 function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.beginPath();
@@ -52,7 +53,7 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, plan
     return btn;
 }
 
-export function initQaMenu({ sceneEl }) {
+export function initF1Menu({ sceneEl }) {
     if (!sceneEl) return null;
 
     const CANVAS_W = 1408;
@@ -61,7 +62,7 @@ export function initQaMenu({ sceneEl }) {
     const PLANE_H = 1.08;
 
     const menuEntity = document.createElement('a-entity');
-    menuEntity.setAttribute('id', 'qa-menu');
+    menuEntity.setAttribute('id', 'f1-menu');
     menuEntity.setAttribute('position', '0 1.25 -1.65');
     sceneEl.appendChild(menuEntity);
 
@@ -87,13 +88,13 @@ export function initQaMenu({ sceneEl }) {
         bgImage = bgLoader;
         render();
     };
-    bgLoader.src = '../F1XR/assets/bg_f1.jpg';
+    bgLoader.src = '../f1/assets/bg_f1.jpg';
 
-    const answerModal = initQaAnswerModal({ sceneEl });
-    const qaPopup = initQaPopup({
+    const f1AnswerCard = initF1AnswerCard({ sceneEl });
+    const f1QuestionCards = initF1QuestionCards({
         sceneEl,
         onSeeAnswer: ({ card }) => {
-            if (answerModal) answerModal.open(card);
+            if (f1AnswerCard) f1AnswerCard.open(card);
         }
     });
 
@@ -165,12 +166,12 @@ export function initQaMenu({ sceneEl }) {
         refreshRaycasters();
     }
 
-    const modelsPopup = initModelsPopup({
+    const otherF1Model = initOtherF1Model({
         sceneEl,
         onSelectModel: (model) => {
-            if (modelsPopup) modelsPopup.close();
-            if (qaPopup) qaPopup.close();
-            if (answerModal) answerModal.close();
+            if (otherF1Model) otherF1Model.close();
+            if (f1QuestionCards) f1QuestionCards.close();
+            if (f1AnswerCard) f1AnswerCard.close();
             placeModelInFront(model);
         }
     });
@@ -226,7 +227,7 @@ export function initQaMenu({ sceneEl }) {
     ];
 
     function render() {
-        const font = '"Open Sans", "Segoe UI", Roboto, sans-serif';
+        const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
         // 1. Fond beaucoup plus transparent + image F1 légère
@@ -372,12 +373,12 @@ export function initQaMenu({ sceneEl }) {
             onClick: () => {
                 activeTab = c.id;
                 if (c.id === 'qa') {
-                    if (qaPopup) qaPopup.open();
-                    if (modelsPopup) modelsPopup.close();
+                    if (f1QuestionCards) f1QuestionCards.open();
+                    if (otherF1Model) otherF1Model.close();
                 } else if (c.id === 'models') {
-                    if (qaPopup) qaPopup.close();
-                    if (answerModal) answerModal.close();
-                    if (modelsPopup) modelsPopup.open();
+                    if (f1QuestionCards) f1QuestionCards.close();
+                    if (f1AnswerCard) f1AnswerCard.close();
+                    if (otherF1Model) otherF1Model.open();
                 }
                 render();
             }
@@ -408,9 +409,9 @@ export function initQaMenu({ sceneEl }) {
                         f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
                     }
                 } else if (c.id === 'home') {
-                    if (qaPopup) qaPopup.close();
-                    if (modelsPopup) modelsPopup.close();
-                    if (answerModal) answerModal.close();
+                    if (f1QuestionCards) f1QuestionCards.close();
+                    if (otherF1Model) otherF1Model.close();
+                    if (f1AnswerCard) f1AnswerCard.close();
                     menuEntity.setAttribute('visible', 'false');
                     setHitZonesActive(false);
                     window.dispatchEvent(new CustomEvent('hub:return-home'));
@@ -423,10 +424,7 @@ export function initQaMenu({ sceneEl }) {
     });
 
     render();
-
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => render());
-    }
+    onFontReady(() => render());
 
     return menuEntity;
 }

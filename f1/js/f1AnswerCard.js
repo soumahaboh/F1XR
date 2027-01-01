@@ -1,5 +1,7 @@
-// js/qaAnswerModal.js — Cadre réponse style HUD sci-fi centré devant les yeux
+// js/f1AnswerCard.js — Cadre réponse style HUD sci-fi centré devant les yeux
 // Reprend la forme biseautée cyan avec grille de fond et accents lumineux
+
+import { UI_FONT } from '../../share/fonts.js';
 
 function drawOctagonPath(ctx, x, y, w, h, cut = 34) {
     ctx.beginPath();
@@ -48,7 +50,7 @@ function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, o
     return btn;
 }
 
-export function initQaAnswerModal({ sceneEl }) {
+export function initF1AnswerCard({ sceneEl }) {
     if (!sceneEl) return null;
 
     const CANVAS_W = 1024;
@@ -56,12 +58,12 @@ export function initQaAnswerModal({ sceneEl }) {
     const PLANE_W = 1.25;
     const PLANE_H = 0.46;
 
-    const modalEl = document.createElement('a-entity');
-    modalEl.setAttribute('id', 'qa-answer-modal');
-    // Placé devant les cartes (#qa-popup est à z = -1.42), centré devant les yeux
-    modalEl.setAttribute('position', '0 1.25 -1.18');
-    modalEl.setAttribute('visible', 'false');
-    sceneEl.appendChild(modalEl);
+    const answerCardEl = document.createElement('a-entity');
+    answerCardEl.setAttribute('id', 'f1-answer-card');
+    // Placé devant les cartes (#f1-question-cards est à z = -1.42), centré devant les yeux
+    answerCardEl.setAttribute('position', '0 1.25 -1.18');
+    answerCardEl.setAttribute('visible', 'false');
+    sceneEl.appendChild(answerCardEl);
 
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
@@ -78,7 +80,7 @@ export function initQaAnswerModal({ sceneEl }) {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 10; // Force l'affichage DEVANT le panneau des cartes
-    modalEl.setObject3D('mesh', mesh);
+    answerCardEl.setObject3D('mesh', mesh);
 
     const hitZones = [];
 
@@ -100,7 +102,7 @@ export function initQaAnswerModal({ sceneEl }) {
     }
 
     function render({ title = 'CARD 01', answer = 'Answer placeholder.' }) {
-        const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
+        const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
         const padX = 28;
@@ -210,21 +212,21 @@ export function initQaAnswerModal({ sceneEl }) {
             title: card?.title || 'CARD',
             answer: card?.answer || card?.body || 'Answer will be displayed here.'
         });
-        modalEl.setAttribute('visible', 'true');
+        answerCardEl.setAttribute('visible', 'true');
         setInteractive(true);
     }
 
     function close() {
-        modalEl.setAttribute('visible', 'false');
+        answerCardEl.setAttribute('visible', 'false');
         setInteractive(false);
     }
 
     // Hit zone : bouton CLOSE X
-    hitZones.push(createHitZone(modalEl, {
+    hitZones.push(createHitZone(answerCardEl, {
         x: CANVAS_W - 28 - 148, y: 24 + 24, w: 102, h: 38,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: close
     }));
 
-    return { el: modalEl, open, close };
+    return { el: answerCardEl, open, close };
 }

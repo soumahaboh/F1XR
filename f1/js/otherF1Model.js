@@ -1,6 +1,8 @@
-// js/modelsPopup.js — Carrousel horizontal avec glissement fluide (420 ms)
+// js/otherF1Model.js — Carrousel horizontal avec glissement fluide (420 ms)
 
-export function initModelsPopup({ sceneEl, onSelectModel }) {
+import { UI_FONT, onFontReady } from '../../share/fonts.js';
+
+export function initOtherF1Model({ sceneEl, onSelectModel }) {
     const W = 1280;
     const H = 560;
     const VISIBLE_COUNT = 3; // Nombre de cartes visibles simultanément
@@ -44,6 +46,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     texture.anisotropy = 8;
 
     const panel = document.createElement('a-plane');
+    panel.setAttribute('id', 'other-f1-model');
     panel.setAttribute('width', '1.50');
     panel.setAttribute('height', '0.66');
     panel.setAttribute('position', '0 1.25 -0.95');
@@ -120,7 +123,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
 
     function render() {
         hitZones = [];
-        const font = '"Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif';
+        const font = UI_FONT;
 
         ctx.clearRect(0, 0, W, H);
 
@@ -323,6 +326,7 @@ export function initModelsPopup({ sceneEl, onSelectModel }) {
     }
 
     render();
+    onFontReady(() => render());
 
     return { open, close, el: panel };
 }

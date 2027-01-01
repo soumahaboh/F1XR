@@ -1,3 +1,5 @@
+// js/annotation.js — Composant et chargement des annotations 3D de la F1
+
 // Composant qui force les étiquettes à toujours faire face à la caméra
 if (!AFRAME.components['face-camera']) {
     AFRAME.registerComponent('face-camera', {
@@ -85,5 +87,5 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
 
 // Chargement automatique des annotations F1 dès que la scène est prête
 document.addEventListener('DOMContentLoaded', () => {
-    window.loadAnnotations('data/annotations.json', 'f1-assemblee');
+    window.loadAnnotations('../f1/data/annotation.json', 'f1-assemblee');
 });
