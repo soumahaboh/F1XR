@@ -1,4 +1,6 @@
-// js/f1Menu.js — Menu MODE SELECT style HUD sci-fi (sans traits verticaux, fond plus transparent)
+// js/f1Menu.js — Menu principal "MODE SELECT" (HUD sci-fi, fond transparent)
+// Centralise la navigation entre le Q&A (f1QuestionCards / f1AnswerCard),
+// le carrousel de modèles 3D (otherF1Model) et les commandes de vue (explode, reset, rotate, home).
 
 import { initOtherF1Model } from './otherF1Model.js';
 import { initF1QuestionCards } from './f1QuestionCards.js';
@@ -6,6 +8,13 @@ import { initF1AnswerCard } from './f1AnswerCard.js';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
 import { UI_THEME } from '../../share/uiTheme.js';
 
+// =============================================================================
+// 1. Utilitaires de dessin Canvas 2D et de zones cliquables (hit zones)
+// =============================================================================
+
+/**
+ * Trace un rectangle à coins biseautés (style HUD sci-fi).
+ */
 function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.beginPath();
     ctx.moveTo(x + cut, y);
@@ -19,6 +28,9 @@ function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.closePath();
 }
 
+/**
+ * Découpe un texte sur plusieurs lignes pour qu'il reste dans maxWidth.
+ */
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     const words = text.split(' ');
     let line = '';
@@ -37,8 +49,12 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
+/**
+ * Crée un plan A-Frame invisible superposé au canvas pour capter les clics VR / souris.
+ */
 function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, planeW = 1.92, planeH = 1.08, onClick }) {
     const btn = document.createElement('a-plane');
+    // Conversion pixels (canvas 2D) -> mètres (espace 3D A-Frame)
     const worldW = (w / canvasW) * planeW;
     const worldH = (h / canvasH) * planeH;
     const worldX = ((x + w / 2) / canvasW - 0.5) * planeW;
@@ -54,19 +70,26 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, plan
     return btn;
 }
 
+// =============================================================================
+// 2. Initialisation du menu F1
+// =============================================================================
+
 export function initF1Menu({ sceneEl }) {
     if (!sceneEl) return null;
 
+    // --- Dimensions du canvas 2D et du panneau 3D ---
     const CANVAS_W = 1408;
     const CANVAS_H = 792;
     const PLANE_W = 1.92;
     const PLANE_H = 1.08;
 
+    // --- Entité A-Frame principale du menu ---
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'f1-menu');
     menuEntity.setAttribute('position', '0 1.25 -1.65');
     sceneEl.appendChild(menuEntity);
 
+    // --- Texture dynamique générée via Canvas 2D ---
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
@@ -82,7 +105,7 @@ export function initF1Menu({ sceneEl }) {
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    // Image de fond F1
+    // --- Image de fond F1 (optionnelle, affichée à faible opacité) ---
     let bgImage = null;
     const bgLoader = new Image();
     bgLoader.onload = () => {
@@ -91,17 +114,58 @@ export function initF1Menu({ sceneEl }) {
     };
     bgLoader.src = '../f1/assets/bg_f1.jpg';
 
+    // --- Modules enfants (Q&A, réponse détaillée, carrousel 3D) ---
     const f1AnswerCard = initF1AnswerCard({ sceneEl });
-    const f1QuestionCards = initF1QuestionCards({
-        sceneEl,
-        onSeeAnswer: ({ card }) => {
-            if (f1AnswerCard) f1AnswerCard.open(card);
-        }
-    });
+    let f1QuestionCards = null;
 
+    // Chargement des 10 questions/réponses depuis data/f1.json
+    fetch('../f1/data/f1.json')
+        .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        })
+        .then((data) => {
+            const cards = (data.qa || []).map((item, i) => ({
+                title: `QUESTION ${String(i + 1).padStart(2, '0')}`,
+                body: item.q,
+                answer: item.r
+            }));
+
+            f1QuestionCards = initF1QuestionCards({
+                sceneEl,
+                cards,
+                onSeeAnswer: ({ card }) => {
+                    if (f1AnswerCard) f1AnswerCard.open(card);
+                }
+            });
+        })
+        .catch((err) => {
+            console.error('Erreur chargement Q&A F1 :', err);
+            // Fallback sur les cartes par défaut si le JSON ne répond pas
+            f1QuestionCards = initF1QuestionCards({
+                sceneEl,
+                onSeeAnswer: ({ card }) => {
+                    if (f1AnswerCard) f1AnswerCard.open(card);
+                }
+            });
+        });
+
+    // --- Cache des modèles 3D et liste des zones cliquables ---
     const modelCache = {};
     const hitZones = [];
 
+    // --- État interne de l'interface ---
+    let activeTab = null;        // 'qa' | 'models' | null
+    let isExploded = false;      // Vue éclatée active ou non
+    let isAutoRotating = true;   // Rotation automatique du modèle 3D
+
+    // =========================================================================
+    // 3. Helpers de raycasting et de placement du modèle 3D
+    // =========================================================================
+
+    /**
+     * Force les pointeurs VR (manettes et hand tracking) à rafraîchir les objets cliquables.
+     */
     function refreshRaycasters() {
         ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
             const h = document.getElementById(id);
@@ -111,27 +175,32 @@ export function initF1Menu({ sceneEl }) {
         });
     }
 
+    /**
+     * Active ou désactive les hit zones du menu principal.
+     */
     function setHitZonesActive(active) {
         hitZones.forEach((hz) => {
-            if (active) {
-                hz.classList.add('cliquable');
-            } else {
-                hz.classList.remove('cliquable');
-            }
+            if (active) hz.classList.add('cliquable');
+            else hz.classList.remove('cliquable');
         });
         refreshRaycasters();
     }
 
+    /**
+     * Affiche le modèle 3D sélectionné (avec mise en cache) et le place devant la caméra.
+     */
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
         const defaultModelEl = document.getElementById('f1-assemblee');
         if (!root || !defaultModelEl) return;
 
+        // Met le modèle par défaut en cache au premier appel
         const defaultSrc = defaultModelEl.getAttribute('gltf-model');
         if (defaultSrc && !modelCache[defaultSrc]) {
             modelCache[defaultSrc] = defaultModelEl;
         }
 
+        // Bascule vers le modèle demandé (création si absent du cache)
         if (model && model.glb) {
             Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
 
@@ -148,6 +217,7 @@ export function initF1Menu({ sceneEl }) {
             modelCache[model.glb].setAttribute('visible', 'true');
         }
 
+        // Place le conteneur F1 à 1.1 m devant la caméra (à hauteur confortable)
         const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
         if (cam && cam.object3D) {
             const camPos = new window.THREE.Vector3();
@@ -167,6 +237,7 @@ export function initF1Menu({ sceneEl }) {
         refreshRaycasters();
     }
 
+    // --- Initialisation du carrousel de modèles 3D ---
     const otherF1Model = initOtherF1Model({
         sceneEl,
         onSelectModel: (model) => {
@@ -177,11 +248,11 @@ export function initF1Menu({ sceneEl }) {
         }
     });
 
-    let activeTab = null;
-    let isExploded = false;
-    let isAutoRotating = true;
+    // =========================================================================
+    // 4. Définition des cartes du menu (coordonnées Canvas 2D)
+    // =========================================================================
 
-    // 2 grandes cartes à gauche
+    // 2 grandes cartes principales à gauche
     const mainCards = [
         {
             id: 'qa',
@@ -227,11 +298,15 @@ export function initF1Menu({ sceneEl }) {
         }
     ];
 
+    // =========================================================================
+    // 5. Rendu du canvas 2D
+    // =========================================================================
+
     function render() {
         const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond beaucoup plus transparent + image F1 légère
+        // --- Fond sombre semi-transparent + image F1 discrète ---
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
         ctx.fillStyle = UI_THEME.bgDark;
         ctx.fill();
@@ -245,25 +320,25 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         }
 
-        // Lueur subtile en fond
+        // Lueur radiale subtile
         const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
         glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 2. Cadre principal HUD biseauté
+        // --- Cadre principal HUD biseauté ---
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        // Accents horizontaux fins
+        // Barres d'accent horizontales (haut & bas)
         ctx.fillStyle = UI_THEME.baseColor;
         ctx.fillRect(140, 17, 180, 6);
         ctx.fillRect(140, CANVAS_H - 23, 180, 6);
 
-        // 3. En-tête gauche : MODE SELECT (sans trait vertical)
+        // --- En-tête gauche : MODE SELECT ---
         ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 58px ${font}`;
         ctx.textAlign = 'left';
@@ -280,7 +355,7 @@ export function initF1Menu({ sceneEl }) {
         ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
         ctx.restore();
 
-        // 4. Grandes cartes gauche (sans traits verticaux, fond plus transparent)
+        // --- 2 grandes cartes à gauche ---
         mainCards.forEach((c) => {
             const isActive = activeTab === c.id;
 
@@ -312,7 +387,7 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         });
 
-        // 5. Cartes empilées droite (sans séparateur vertical, titres dégagés)
+        // --- 4 sous-modes empilés à droite ---
         subCards.forEach((c) => {
             let isActive = false;
             let title = c.title;
@@ -339,13 +414,13 @@ export function initF1Menu({ sceneEl }) {
             ctx.textAlign = 'left';
             ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
 
-            // Titre bien dégagé à gauche
+            // Titre dégagé à gauche
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 25px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText(title, c.x + 24, c.y + 78);
 
-            // Description à droite (sans trait qui la coupe)
+            // Description à droite
             ctx.save();
             ctx.globalAlpha = 0.88;
             ctx.fillStyle = UI_THEME.text;
@@ -354,7 +429,7 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         });
 
-        // 6. Bandeau vertical à droite : FORMULA 1 ARCHIVE
+        // --- Bandeau vertical latéral droit : FORMULA 1 ARCHIVE ---
         ctx.save();
         drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
         ctx.fillStyle = UI_THEME.ultraLight;
@@ -375,6 +450,10 @@ export function initF1Menu({ sceneEl }) {
         refreshRaycasters();
     }
 
+    // =========================================================================
+    // 6. Contrôle d'ouverture / fermeture et actions des boutons
+    // =========================================================================
+
     function open() {
         menuEntity.setAttribute('visible', 'true');
         setHitZonesActive(true);
@@ -389,7 +468,7 @@ export function initF1Menu({ sceneEl }) {
         setHitZonesActive(false);
     }
 
-    // Actions des 2 grandes cartes
+    // Zones cliquables des 2 grandes cartes
     mainCards.forEach((c) => {
         const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
@@ -410,7 +489,7 @@ export function initF1Menu({ sceneEl }) {
         hitZones.push(hz);
     });
 
-    // Actions des 4 cartes de droite
+    // Zones cliquables des 4 sous-modes de droite
     subCards.forEach((c) => {
         const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
@@ -443,6 +522,7 @@ export function initF1Menu({ sceneEl }) {
         hitZones.push(hz);
     });
 
+    // Premier rendu + re-rendu dès que la police est chargée
     render();
     onFontReady(() => render());
 

@@ -1,32 +1,48 @@
 {
     "id": "f1",
-    "title": "Formule 1",
-    "subtitle": "Monoplaces modernes — Ère hybride",
+    "title": "Formula 1",
+    "subtitle": "Modern single-seaters — Hybrid era",
     "file": "f1.glb",
     "qa": [
         {
-            "q": "Quand le championnat moderne de Formule 1 a-t-il été créé ?",
-            "r": "En 1950, avec le tout premier Grand Prix disputé sur le circuit de Silverstone, au Royaume-Uni."
+            "q": "How much does it cost to build a Formula 1 car?",
+            "r": "Building a single modern F1 car costs roughly $12–$15 million, with the power unit, carbon-fiber chassis, and aerodynamic parts accounting for most of the expense."
         },
         {
-            "q": "Quelle technologie propulse une F1 actuelle ?",
-            "r": "Un V6 turbo hybride 1.6 L couplé à deux systèmes de récupération d'énergie (MGU-K et MGU-H) développant environ 1 000 ch."
+            "q": "Who created Formula 1, and when did it start?",
+            "r": "Formula 1 was officially organized by the FIA (Fédération Internationale de l'Automobile), with the first World Championship season held in 1950 at Silverstone."
         },
         {
-            "q": "Une F1 pourrait-elle vraiment rouler au plafond ?",
-            "r": "En théorie oui : à haute vitesse, ses ailerons et son fond plat génèrent un appui aérodynamique supérieur à son propre poids."
+            "q": "Which companies build Formula 1 cars?",
+            "r": "Each team designs and builds its own chassis in-house—such as Ferrari, Mercedes, Red Bull Racing, McLaren, and Aston Martin—while power units are supplied by manufacturers like Ferrari, Mercedes, Honda, and Renault."
         },
         {
-            "q": "Quel est le poids minimal d'une F1 avec son pilote ?",
-            "r": "Environ 798 kg (sans le carburant), grâce à une monocoque en fibre de carbone extrêmement légère et rigide."
+            "q": "How much does a Formula 1 car weigh?",
+            "r": "Under FIA rules, the minimum weight of a Formula 1 car (including the driver, seat, and gear, without fuel) is around 798 kg (1,759 lbs)—roughly half the weight of a typical road car."
         },
         {
-            "q": "Pourquoi les pneus sont-ils chauffés avant le départ ?",
-            "r": "Pour atteindre leur fenêtre de température idéale (environ 90–100 °C) et offrir une adhérence maximale dès le premier virage."
+            "q": "What type of fuel does a Formula 1 car use?",
+            "r": "F1 cars run on specialized high-octane E10 unleaded fuel (containing 10% sustainable ethanol), designed to match the strict efficiency and chemical limits of the FIA."
         },
         {
-            "q": "À quoi sert le Halo au-dessus du cockpit ?",
-            "r": "Cette structure en titane protège la tête du pilote contre les chocs frontaux et les débris lourds. Obligatoire depuis 2018."
+            "q": "What engine technology powers a modern Formula 1 car?",
+            "r": "It uses a 1.6-liter turbocharged V6 hybrid power unit paired with an Energy Recovery System (ERS) that harvests braking and exhaust heat to deliver extra electric power."
+        },
+        {
+            "q": "Why do Formula 1 cars have inverted wings instead of airplane wings?",
+            "r": "Unlike airplane wings that create upward lift, F1 wings are inverted to generate downforce, pressing the tires firmly onto the asphalt so the car can corner at extreme speeds."
+        },
+        {
+            "q": "What is the purpose of the Halo safety device?",
+            "r": "The Halo is a titanium wishbone structure above the cockpit engineered to protect the driver's head from flying debris, airborne cars, and barrier impacts. Mandatory since 2018."
+        },
+        {
+            "q": "How does DRS (Drag Reduction System) help a driver overtake?",
+            "r": "When within one second of the car ahead in a designated zone, the driver opens a rear-wing flap to reduce aerodynamic drag and gain extra top speed on the straight."
+        },
+        {
+            "q": "Why do F1 slick tires perform better when they are hot?",
+            "r": "Racing rubber is designed to soften around 90–110 °C, letting the tire surface grip microscopic imperfections in the track for maximum traction."
         }
     ]
 }
