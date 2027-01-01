@@ -1,7 +1,8 @@
 // js/f1AnswerCard.js — Cadre réponse style HUD sci-fi centré devant les yeux
-// Reprend la forme biseautée cyan avec grille de fond et accents lumineux
+// Reprend la forme biseautée avec grille de fond et accents lumineux
 
 import { UI_FONT } from '../../share/fonts.js';
+import { UI_THEME } from '../../share/uiTheme.js';
 
 function drawOctagonPath(ctx, x, y, w, h, cut = 34) {
     ctx.beginPath();
@@ -111,15 +112,15 @@ export function initF1AnswerCard({ sceneEl }) {
         const boxH = CANVAS_H - padY * 2;
         const cut = 40;
 
-        // 1. Fond sombre + grille cyan subtile découpée dans la forme octogonale
+        // 1. Fond sombre + grille subtile découpée dans la forme octogonale
         ctx.save();
         drawOctagonPath(ctx, padX, padY, boxW, boxH, cut);
-        ctx.fillStyle = 'rgba(4, 24, 30, 0.92)';
+        ctx.fillStyle = UI_THEME.bgDark;
         ctx.fill();
         ctx.clip();
 
         // Grille technique
-        ctx.strokeStyle = 'rgba(0, 245, 255, 0.14)';
+        ctx.strokeStyle = UI_THEME.ultraLight;
         ctx.lineWidth = 1.5;
         const step = 44;
         for (let gx = padX; gx < padX + boxW; gx += step) {
@@ -137,20 +138,20 @@ export function initF1AnswerCard({ sceneEl }) {
 
         // Lueur radiale centrale discrète
         const glow = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, 40, CANVAS_W / 2, CANVAS_H / 2, boxW * 0.55);
-        glow.addColorStop(0, 'rgba(0, 245, 255, 0.18)');
+        glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(padX, padY, boxW, boxH);
         ctx.restore();
 
-        // 2. Contour cyan lumineux
+        // 2. Contour lumineux
         drawOctagonPath(ctx, padX, padY, boxW, boxH, cut);
-        ctx.strokeStyle = '#00f5ff';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 5;
         ctx.stroke();
 
         // 3. Segments d'accent épais (style HUD)
-        ctx.fillStyle = '#00f5ff';
+        ctx.fillStyle = UI_THEME.baseColor;
         // Haut
         ctx.fillRect(padX + 180, padY - 7, 170, 10);
         ctx.fillRect(padX + boxW - 350, padY - 7, 170, 10);
@@ -161,8 +162,8 @@ export function initF1AnswerCard({ sceneEl }) {
         ctx.fillRect(padX - 8, padY + boxH / 2 - 58, 12, 116);
         ctx.fillRect(padX + boxW - 4, padY + boxH / 2 - 58, 12, 116);
 
-        // 4. Zone gauche : Titre + badge cyan
-        ctx.fillStyle = '#e0ffff';
+        // 4. Zone gauche : Titre + badge "ANSWER"
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `900 44px ${font}`;
         ctx.textAlign = 'left';
         ctx.fillText(title, padX + 54, CANVAS_H / 2 - 8);
@@ -170,15 +171,15 @@ export function initF1AnswerCard({ sceneEl }) {
         // Petit badge lumineux "ANSWER"
         const badgeX = padX + 54;
         const badgeY = CANVAS_H / 2 + 12;
-        ctx.fillStyle = '#d4ffff';
+        ctx.fillStyle = UI_THEME.baseColor;
         ctx.fillRect(badgeX, badgeY, 148, 42);
-        ctx.fillStyle = '#032028';
+        ctx.fillStyle = UI_THEME.bgDark;
         ctx.font = `900 22px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('ANSWER', badgeX + 74, badgeY + 29);
 
         // Séparateur vertical subtil
-        ctx.strokeStyle = 'rgba(0, 245, 255, 0.35)';
+        ctx.strokeStyle = UI_THEME.light;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(padX + 310, padY + 64);
@@ -186,7 +187,7 @@ export function initF1AnswerCard({ sceneEl }) {
         ctx.stroke();
 
         // 5. Zone droite : texte de la réponse
-        ctx.fillStyle = '#ecfeff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `500 28px ${font}`;
         ctx.textAlign = 'left';
         wrapText(ctx, answer, padX + 345, padY + 128, boxW - 405, 42);
@@ -194,12 +195,12 @@ export function initF1AnswerCard({ sceneEl }) {
         // 6. Bouton CLOSE X discret en haut à droite
         const closeX = padX + boxW - 148;
         const closeY = padY + 24;
-        ctx.fillStyle = 'rgba(0, 245, 255, 0.16)';
+        ctx.fillStyle = UI_THEME.ultraLight;
         ctx.fillRect(closeX, closeY, 102, 38);
-        ctx.strokeStyle = '#00f5ff';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 2;
         ctx.strokeRect(closeX, closeY, 102, 38);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `700 17px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('CLOSE X', closeX + 51, closeY + 25);

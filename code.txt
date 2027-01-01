@@ -1,11 +1,9 @@
-// js/f1Menu.js — Menu MODE SELECT style HUD sci-fi (sans traits verticaux, fond plus transparent)
+// js/f1AnswerCard.js — Cadre réponse style HUD sci-fi centré devant les yeux
+// Reprend la forme biseautée cyan avec grille de fond et accents lumineux
 
-import { initOtherF1Model } from './otherF1Model.js';
-import { initF1QuestionCards } from './f1QuestionCards.js';
-import { initF1AnswerCard } from './f1AnswerCard.js';
-import { UI_FONT, onFontReady } from '../../share/fonts.js';
+import { UI_FONT } from '../../share/fonts.js';
 
-function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
+function drawOctagonPath(ctx, x, y, w, h, cut = 34) {
     ctx.beginPath();
     ctx.moveTo(x + cut, y);
     ctx.lineTo(x + w - cut, y);
@@ -36,7 +34,7 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
-function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, planeW = 1.92, planeH = 1.08, onClick }) {
+function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, onClick }) {
     const btn = document.createElement('a-plane');
     const worldW = (w / canvasW) * planeW;
     const worldH = (h / canvasH) * planeH;
@@ -47,24 +45,25 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, plan
     btn.setAttribute('height', worldH);
     btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
     btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-    btn.classList.add('cliquable');
     btn.addEventListener('click', onClick);
     parent.appendChild(btn);
     return btn;
 }
 
-export function initF1Menu({ sceneEl }) {
+export function initF1AnswerCard({ sceneEl }) {
     if (!sceneEl) return null;
 
-    const CANVAS_W = 1408;
-    const CANVAS_H = 792;
-    const PLANE_W = 1.92;
-    const PLANE_H = 1.08;
+    const CANVAS_W = 1024;
+    const CANVAS_H = 380;
+    const PLANE_W = 1.25;
+    const PLANE_H = 0.46;
 
-    const menuEntity = document.createElement('a-entity');
-    menuEntity.setAttribute('id', 'f1-menu');
-    menuEntity.setAttribute('position', '0 1.25 -1.65');
-    sceneEl.appendChild(menuEntity);
+    const answerCardEl = document.createElement('a-entity');
+    answerCardEl.setAttribute('id', 'f1-answer-card');
+    // Placé devant les cartes (#f1-question-cards est à z = -1.42), centré devant les yeux
+    answerCardEl.setAttribute('position', '0 1.25 -1.18');
+    answerCardEl.setAttribute('visible', 'false');
+    sceneEl.appendChild(answerCardEl);
 
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
@@ -79,30 +78,14 @@ export function initF1Menu({ sceneEl }) {
         transparent: true,
         depthWrite: false
     });
-    menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 10; // Force l'affichage DEVANT le panneau des cartes
+    answerCardEl.setObject3D('mesh', mesh);
 
-    // Image de fond F1
-    let bgImage = null;
-    const bgLoader = new Image();
-    bgLoader.onload = () => {
-        bgImage = bgLoader;
-        render();
-    };
-    bgLoader.src = '../f1/assets/bg_f1.jpg';
-
-    const f1AnswerCard = initF1AnswerCard({ sceneEl });
-    const f1QuestionCards = initF1QuestionCards({
-        sceneEl,
-        onSeeAnswer: ({ card }) => {
-            if (f1AnswerCard) f1AnswerCard.open(card);
-        }
-    });
-
-    const modelCache = {};
     const hitZones = [];
 
     function refreshRaycasters() {
-        ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
+        ['hand-right', 'hand-left'].forEach((id) => {
             const h = document.getElementById(id);
             if (h && h.components && h.components.raycaster) {
                 h.components.raycaster.refreshObjects();
@@ -110,335 +93,140 @@ export function initF1Menu({ sceneEl }) {
         });
     }
 
-    function setHitZonesActive(active) {
-        hitZones.forEach((hz) => {
-            if (active) {
-                hz.classList.add('cliquable');
-            } else {
-                hz.classList.remove('cliquable');
-            }
+    function setInteractive(active) {
+        hitZones.forEach((el) => {
+            if (active) el.classList.add('cliquable');
+            else el.classList.remove('cliquable');
         });
         refreshRaycasters();
     }
 
-    function placeModelInFront(model) {
-        const root = document.getElementById('f1-root');
-        const defaultModelEl = document.getElementById('f1-assemblee');
-        if (!root || !defaultModelEl) return;
-
-        const defaultSrc = defaultModelEl.getAttribute('gltf-model');
-        if (defaultSrc && !modelCache[defaultSrc]) {
-            modelCache[defaultSrc] = defaultModelEl;
-        }
-
-        if (model && model.glb) {
-            Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
-
-            if (!modelCache[model.glb]) {
-                const newEl = document.createElement('a-entity');
-                newEl.setAttribute('gltf-model', model.glb);
-                const baseScale = defaultModelEl.getAttribute('scale');
-                const baseRot = defaultModelEl.getAttribute('rotation');
-                if (baseScale) newEl.setAttribute('scale', baseScale);
-                if (baseRot) newEl.setAttribute('rotation', baseRot);
-                root.appendChild(newEl);
-                modelCache[model.glb] = newEl;
-            }
-            modelCache[model.glb].setAttribute('visible', 'true');
-        }
-
-        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
-        if (cam && cam.object3D) {
-            const camPos = new window.THREE.Vector3();
-            const camDir = new window.THREE.Vector3();
-            cam.object3D.getWorldPosition(camPos);
-            cam.object3D.getWorldDirection(camDir);
-            camDir.negate();
-            camDir.y = 0;
-            camDir.normalize();
-
-            const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
-            targetPos.y = Math.max(0.6, camPos.y - 0.35);
-            root.object3D.position.copy(targetPos);
-        }
-
-        root.setAttribute('visible', 'true');
-        refreshRaycasters();
-    }
-
-    const otherF1Model = initOtherF1Model({
-        sceneEl,
-        onSelectModel: (model) => {
-            if (otherF1Model) otherF1Model.close();
-            if (f1QuestionCards) f1QuestionCards.close();
-            if (f1AnswerCard) f1AnswerCard.close();
-            placeModelInFront(model);
-        }
-    });
-
-    let activeTab = null;
-    let isExploded = false;
-    let isAutoRotating = true;
-
-    // 2 grandes cartes à gauche
-    const mainCards = [
-        {
-            id: 'qa',
-            title: 'EXPLORE Q&A',
-            subtitle: 'TECHNICAL TRIVIA  •  HISTORICAL RECORDS  •  FAQ',
-            desc: 'Browse the interactive question and answer cards about F1 engineering, aerodynamics, and race history.',
-            x: 84, y: 274, w: 690, h: 196
-        },
-        {
-            id: 'models',
-            title: 'EXPLORE 3D MODELS',
-            subtitle: 'INTERACTIVE 3D VIEWER  •  MULTIPLE VEHICLES',
-            desc: 'Inspect high-fidelity Formula 1 cars, aerodynamic assemblies, and mechanical components.',
-            x: 84, y: 506, w: 690, h: 196
-        }
-    ];
-
-    // 4 sous-modes empilés à droite
-    const subCards = [
-        {
-            id: 'explode',
-            title: 'EXPLODE VIEW',
-            desc: 'Deconstruct vehicle assembly into mechanical components.',
-            x: 822, y: 112, w: 482, h: 126
-        },
-        {
-            id: 'reset',
-            title: 'RESET VIEW',
-            desc: 'Restore default camera angle, zoom, and F1 orientation.',
-            x: 822, y: 268, w: 482, h: 126
-        },
-        {
-            id: 'rotate',
-            title: 'AUTO ROTATE',
-            desc: 'Toggle continuous 360° showcase turntable rotation.',
-            x: 822, y: 424, w: 482, h: 126
-        },
-        {
-            id: 'home',
-            title: 'HOME',
-            desc: 'Close all popups and return to the main overview.',
-            x: 822, y: 580, w: 482, h: 126
-        }
-    ];
-
-    function render() {
+    function render({ title = 'CARD 01', answer = 'Answer placeholder.' }) {
         const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond beaucoup plus transparent + image F1 légère
-        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.fillStyle = 'rgba(4, 14, 22, 0.34)';
-        ctx.fill();
+        const padX = 28;
+        const padY = 24;
+        const boxW = CANVAS_W - padX * 2;
+        const boxH = CANVAS_H - padY * 2;
+        const cut = 40;
 
-        if (bgImage) {
-            ctx.save();
-            drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-            ctx.clip();
-            ctx.globalAlpha = 0.14;
-            ctx.drawImage(bgImage, 0, 0, CANVAS_W, CANVAS_H);
-            ctx.restore();
+        // 1. Fond sombre + grille cyan subtile découpée dans la forme octogonale
+        ctx.save();
+        drawOctagonPath(ctx, padX, padY, boxW, boxH, cut);
+        ctx.fillStyle = 'rgba(4, 24, 30, 0.92)';
+        ctx.fill();
+        ctx.clip();
+
+        // Grille technique
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.14)';
+        ctx.lineWidth = 1.5;
+        const step = 44;
+        for (let gx = padX; gx < padX + boxW; gx += step) {
+            ctx.beginPath();
+            ctx.moveTo(gx, padY);
+            ctx.lineTo(gx, padY + boxH);
+            ctx.stroke();
+        }
+        for (let gy = padY; gy < padY + boxH; gy += step) {
+            ctx.beginPath();
+            ctx.moveTo(padX, gy);
+            ctx.lineTo(padX + boxW, gy);
+            ctx.stroke();
         }
 
-        // Lueur cyan subtile en fond
-        const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
-        glow.addColorStop(0, 'rgba(0, 225, 255, 0.08)');
+        // Lueur radiale centrale discrète
+        const glow = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, 40, CANVAS_W / 2, CANVAS_H / 2, boxW * 0.55);
+        glow.addColorStop(0, 'rgba(0, 245, 255, 0.18)');
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        // 2. Cadre principal HUD cyan biseauté
-        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.78)';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-
-        // Accents horizontaux fins
-        ctx.fillStyle = '#00e5ff';
-        ctx.fillRect(140, 17, 180, 6);
-        ctx.fillRect(140, CANVAS_H - 23, 180, 6);
-
-        // 3. En-tête gauche : MODE SELECT (sans trait vertical)
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `800 58px ${font}`;
-        ctx.textAlign = 'left';
-        ctx.fillText('MODE SELECT', 84, 122);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = `700 24px ${font}`;
-        ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 84, 162);
-
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.80)';
-        ctx.font = `500 18px ${font}`;
-        ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
-
-        // 4. Grandes cartes gauche (sans traits verticaux, fond plus transparent)
-        mainCards.forEach((c) => {
-            const isActive = activeTab === c.id;
-
-            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 20);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
-            ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
-            ctx.lineWidth = isActive ? 3.5 : 2;
-            ctx.stroke();
-
-            // Ligne d'accent cyan en haut à gauche
-            ctx.fillStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.78)';
-            ctx.fillRect(c.x + 34, c.y - 3, 150, 5);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `800 40px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(c.title, c.x + 38, c.y + 74);
-
-            ctx.fillStyle = '#7dd3fc';
-            ctx.font = `600 17px ${font}`;
-            ctx.fillText(c.subtitle, c.x + 38, c.y + 104);
-
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
-            ctx.font = `400 21px ${font}`;
-            wrapText(ctx, c.desc, c.x + 38, c.y + 140, c.w - 76, 28);
-        });
-
-        // 5. Cartes empilées droite (sans séparateur vertical, titres dégagés)
-        subCards.forEach((c) => {
-            let isActive = false;
-            let title = c.title;
-
-            if (c.id === 'explode') {
-                isActive = isExploded;
-                title = isExploded ? 'ASSEMBLE' : 'EXPLODE VIEW';
-            } else if (c.id === 'rotate') {
-                isActive = isAutoRotating;
-            }
-
-            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
-            ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
-            ctx.lineWidth = isActive ? 3.5 : 2;
-            ctx.stroke();
-
-            // Petit onglet "SELECT SUB MODE" en haut à gauche
-            ctx.fillStyle = '#00d8f5';
-            ctx.fillRect(c.x + 18, c.y - 3, 138, 5);
-            ctx.fillStyle = '#7dd3fc';
-            ctx.font = `700 13px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
-
-            // Titre bien dégagé à gauche
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `800 25px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(title, c.x + 24, c.y + 78);
-
-            // Description à droite (sans trait qui la coupe)
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-            ctx.font = `400 15px ${font}`;
-            wrapText(ctx, c.desc, c.x + 236, c.y + 58, c.w - 256, 21);
-        });
-
-        // 6. Bandeau vertical à droite : FORMULA 1 ARCHIVE
-        ctx.save();
-        drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
-        ctx.fillStyle = 'rgba(0, 215, 255, 0.12)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.58)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.translate(CANVAS_W - 54, CANVAS_H / 2);
-        ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.font = `800 20px ${font}`;
-        ctx.textAlign = 'center';
-        ctx.fillText('FORMULA 1 ARCHIVE', 0, 7);
+        ctx.fillRect(padX, padY, boxW, boxH);
         ctx.restore();
 
+        // 2. Contour cyan lumineux
+        drawOctagonPath(ctx, padX, padY, boxW, boxH, cut);
+        ctx.strokeStyle = '#00f5ff';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // 3. Segments d'accent épais (style HUD)
+        ctx.fillStyle = '#00f5ff';
+        // Haut
+        ctx.fillRect(padX + 180, padY - 7, 170, 10);
+        ctx.fillRect(padX + boxW - 350, padY - 7, 170, 10);
+        // Bas
+        ctx.fillRect(padX + 180, padY + boxH - 3, 170, 10);
+        ctx.fillRect(padX + boxW - 350, padY + boxH - 3, 170, 10);
+        // Côtés gauche / droit
+        ctx.fillRect(padX - 8, padY + boxH / 2 - 58, 12, 116);
+        ctx.fillRect(padX + boxW - 4, padY + boxH / 2 - 58, 12, 116);
+
+        // 4. Zone gauche : Titre + badge cyan
+        ctx.fillStyle = '#e0ffff';
+        ctx.font = `900 44px ${font}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(title, padX + 54, CANVAS_H / 2 - 8);
+
+        // Petit badge lumineux "ANSWER"
+        const badgeX = padX + 54;
+        const badgeY = CANVAS_H / 2 + 12;
+        ctx.fillStyle = '#d4ffff';
+        ctx.fillRect(badgeX, badgeY, 148, 42);
+        ctx.fillStyle = '#032028';
+        ctx.font = `900 22px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('ANSWER', badgeX + 74, badgeY + 29);
+
+        // Séparateur vertical subtil
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(padX + 310, padY + 64);
+        ctx.lineTo(padX + 310, padY + boxH - 64);
+        ctx.stroke();
+
+        // 5. Zone droite : texte de la réponse
+        ctx.fillStyle = '#ecfeff';
+        ctx.font = `500 28px ${font}`;
+        ctx.textAlign = 'left';
+        wrapText(ctx, answer, padX + 345, padY + 128, boxW - 405, 42);
+
+        // 6. Bouton CLOSE X discret en haut à droite
+        const closeX = padX + boxW - 148;
+        const closeY = padY + 24;
+        ctx.fillStyle = 'rgba(0, 245, 255, 0.16)';
+        ctx.fillRect(closeX, closeY, 102, 38);
+        ctx.strokeStyle = '#00f5ff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(closeX, closeY, 102, 38);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 17px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('CLOSE X', closeX + 51, closeY + 25);
+
         texture.needsUpdate = true;
-        refreshRaycasters();
     }
 
-    function open() {
-        menuEntity.setAttribute('visible', 'true');
-        setHitZonesActive(true);
-        render();
+    function open(card) {
+        render({
+            title: card?.title || 'CARD',
+            answer: card?.answer || card?.body || 'Answer will be displayed here.'
+        });
+        answerCardEl.setAttribute('visible', 'true');
+        setInteractive(true);
     }
 
     function close() {
-        if (f1QuestionCards) f1QuestionCards.close();
-        if (otherF1Model) otherF1Model.close();
-        if (f1AnswerCard) f1AnswerCard.close();
-        menuEntity.setAttribute('visible', 'false');
-        setHitZonesActive(false);
+        answerCardEl.setAttribute('visible', 'false');
+        setInteractive(false);
     }
 
-    // Actions des 2 grandes cartes
-    mainCards.forEach((c) => {
-        const hz = createHitZone(menuEntity, {
-            x: c.x, y: c.y, w: c.w, h: c.h,
-            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
-            onClick: () => {
-                activeTab = c.id;
-                if (c.id === 'qa') {
-                    if (f1QuestionCards) f1QuestionCards.open();
-                    if (otherF1Model) otherF1Model.close();
-                } else if (c.id === 'models') {
-                    if (f1QuestionCards) f1QuestionCards.close();
-                    if (f1AnswerCard) f1AnswerCard.close();
-                    if (otherF1Model) otherF1Model.open();
-                }
-                render();
-            }
-        });
-        hitZones.push(hz);
-    });
+    // Hit zone : bouton CLOSE X
+    hitZones.push(createHitZone(answerCardEl, {
+        x: CANVAS_W - 28 - 148, y: 24 + 24, w: 102, h: 38,
+        canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
+        onClick: close
+    }));
 
-    // Actions des 4 cartes de droite
-    subCards.forEach((c) => {
-        const hz = createHitZone(menuEntity, {
-            x: c.x, y: c.y, w: c.w, h: c.h,
-            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
-            onClick: () => {
-                if (c.id === 'explode') {
-                    isExploded = !isExploded;
-                    if (typeof window.setVueEclatee === 'function') {
-                        window.setVueEclatee(isExploded);
-                    }
-                } else if (c.id === 'reset') {
-                    if (typeof window.resetF1View === 'function') {
-                        window.resetF1View();
-                        isAutoRotating = true;
-                    }
-                } else if (c.id === 'rotate') {
-                    isAutoRotating = !isAutoRotating;
-                    const f1Root = document.getElementById('f1-root');
-                    if (f1Root) {
-                        f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
-                    }
-                } else if (c.id === 'home') {
-                    close();
-                    window.dispatchEvent(new CustomEvent('hub:return-home'));
-                    return;
-                }
-                render();
-            }
-        });
-        hitZones.push(hz);
-    });
-
-    render();
-    onFontReady(() => render());
-
-    return {
-        el: menuEntity,
-        open,
-        close
-    };
+    return { el: answerCardEl, open, close };
 }
