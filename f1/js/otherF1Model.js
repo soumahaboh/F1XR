@@ -187,8 +187,8 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.stroke();
 
-        // 2. Titre principal
-        ctx.fillStyle = UI_THEME.baseColor;
+        // 2. Titre principal en blanc
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `700 32px ${font}`;
         ctx.textAlign = 'left';
         ctx.fillText('3D MODELS', 44, 60);
@@ -207,12 +207,12 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.fillText('✕', closeBox.x + closeBox.w / 2, closeBox.y + 33);
         hitZones.push({ ...closeBox, action: 'close' });
 
-        // Ligne de séparation sous l'en-tête
+        // Ligne de séparation sous l'en-tête en blanc légèrement plus épais
         ctx.beginPath();
         ctx.moveTo(40, 88);
         ctx.lineTo(W - 40, 88);
-        ctx.strokeStyle = UI_THEME.light;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = UI_THEME.text;
+        ctx.lineWidth = 3.5;
         ctx.stroke();
 
         // 4. Flèches de navigation gauche (‹) et droite (›)
@@ -278,19 +278,14 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             // Ignore les cartes complètement hors de la zone visible
             if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
 
-            // Cadre de la carte : 1re couche opaque (masque le quadrillage derrière)
+            // Cadre de la carte transparent (contour uniquement, sans fond)
             drawChamferRect(x, y, cardW, cardH, 16);
-            ctx.fillStyle = UI_THEME.bgPopup;
-            ctx.fill();
-
-            // 2e couche : teinte légère transparente dérivée de BASE_COLOR
-            ctx.fillStyle = UI_THEME.ultraLight;
-            ctx.fill();
-
-            // Contour de la carte
             ctx.lineWidth = 2.5;
-            ctx.strokeStyle = UI_THEME.light;
+            ctx.strokeStyle = UI_THEME.text;
             ctx.stroke();
+
+
+
 
             // Miniature du véhicule (ou nom en fallback si l'image n'est pas encore chargée)
             const img = thumbCache[model.thumb];
