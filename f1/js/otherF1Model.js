@@ -278,10 +278,16 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             // Ignore les cartes complètement hors de la zone visible
             if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
 
-            // Cadre de la carte : fond légèrement transparent dérivé de BASE_COLOR (ultraLight)
+            // Cadre de la carte : 1re couche opaque (masque le quadrillage derrière)
             drawChamferRect(x, y, cardW, cardH, 16);
+            ctx.fillStyle = UI_THEME.bgPopup;
+            ctx.fill();
+
+            // 2e couche : teinte légère transparente dérivée de BASE_COLOR
             ctx.fillStyle = UI_THEME.ultraLight;
             ctx.fill();
+
+            // Contour de la carte
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = UI_THEME.light;
             ctx.stroke();
