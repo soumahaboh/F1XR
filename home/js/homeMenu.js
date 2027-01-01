@@ -1,8 +1,9 @@
-// js/homeMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi cyan transparent + bouton Quitter + Slider Passthrough
+// js/homeMenu.js — Grille 4x4 mosaïque dans un cadre sci-fi transparent + bouton Quitter + Slider Passthrough
 // Préparé pour fonctionner en page unique (SPA) : appelle les modules (f1, ADN, ARN...) sans couper le passthrough.
 
 import { getPassthroughLevel, applyPassthroughLevel, drawSciFiSlider } from '../../share/passthroughSlider.js?v=1';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
+import { UI_THEME } from '../../share/uiTheme.js';
 
 function drawImageCover(ctx, img, x, y, w, h) {
     const imgRatio = img.width / img.height;
@@ -162,7 +163,6 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
         close();
         moduleContainer.setAttribute('visible', 'true');
 
-        // Notifie la page principale pour charger/afficher la fenêtre demandée (f1, ADN, ARN...)
         if (typeof onSelectItem === 'function') {
             onSelectItem(item, moduleContainer);
         }
@@ -221,7 +221,6 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
 
         // Hitboxes du Slider PASSTHROUGH
         const step = 0.1;
-        // Flèche gauche (plus transparent / plus de passthrough)
         createHitPlane(
             SLIDER_RECT.x, SLIDER_RECT.y, 50, SLIDER_RECT.h,
             () => { sliderHovered = true; render(); },
@@ -231,7 +230,6 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
                 render();
             }
         );
-        // Flèche droite (plus sombre / plus VR)
         createHitPlane(
             SLIDER_RECT.x + SLIDER_RECT.w - 50, SLIDER_RECT.y, 50, SLIDER_RECT.h,
             () => { sliderHovered = true; render(); },
@@ -250,28 +248,28 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
 
         ctx.save();
         drawChamferedRect(ctx, x, y, w, h, 10);
-        ctx.fillStyle = exitHovered ? 'rgba(0, 220, 255, 0.22)' : 'rgba(5, 18, 28, 0.55)';
+        ctx.fillStyle = exitHovered ? UI_THEME.ultraLight : UI_THEME.bgDark;
         ctx.fill();
 
         if (exitHovered) {
-            ctx.shadowColor = 'rgba(0, 235, 255, 0.9)';
+            ctx.shadowColor = UI_THEME.baseColor;
             ctx.shadowBlur = 12;
         }
-        ctx.strokeStyle = exitHovered ? 'rgba(130, 245, 255, 1)' : 'rgba(0, 210, 235, 0.75)';
+        ctx.strokeStyle = exitHovered ? UI_THEME.baseColor : UI_THEME.light;
         ctx.lineWidth = 2;
         ctx.stroke();
 
         // Liseré interne très fin
         drawChamferedRect(ctx, x + 4, y + 4, w - 8, h - 8, 8);
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(0, 210, 235, 0.32)';
+        ctx.strokeStyle = UI_THEME.ultraLight;
         ctx.lineWidth = 1;
         ctx.stroke();
 
         // Flèche retour "←"
         const arrowX = x + 30;
         const arrowY = y + h / 2;
-        ctx.fillStyle = '#e6fbff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.beginPath();
         ctx.moveTo(arrowX - 10, arrowY);
         ctx.lineTo(arrowX + 2, arrowY - 8);
@@ -285,7 +283,7 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
 
         // Texte "QUITTER"
         ctx.font = `600 22px ${UI_FONT}`;
-        ctx.fillStyle = '#e6fbff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('QUITTER', x + w / 2 + 16, y + h / 2 + 1);
@@ -296,18 +294,18 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
         // Fond totalement transparent
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Double cadre sci-fi cyan décalé
+        // 1. Double cadre sci-fi décalé
         ctx.save();
-        ctx.strokeStyle = 'rgba(0, 210, 235, 0.45)';
+        ctx.strokeStyle = UI_THEME.light;
         ctx.lineWidth = 2;
         ctx.strokeRect(FRAME_X + 10, FRAME_Y - 10, FRAME_W, FRAME_H);
 
-        ctx.strokeStyle = 'rgba(80, 230, 255, 0.85)';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 2.5;
         ctx.strokeRect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H);
 
         const corner = 26;
-        ctx.strokeStyle = '#9ef7ff';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(FRAME_X, FRAME_Y + corner); ctx.lineTo(FRAME_X, FRAME_Y); ctx.lineTo(FRAME_X + corner, FRAME_Y);
@@ -347,7 +345,7 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
             if (img) {
                 drawImageCover(ctx, img, drawX, drawY, drawW, drawH);
             } else {
-                ctx.fillStyle = 'rgba(20, 30, 40, 0.35)';
+                ctx.fillStyle = UI_THEME.bgDark;
                 ctx.fillRect(drawX, drawY, drawW, drawH);
             }
             ctx.restore();
@@ -356,12 +354,12 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
             ctx.beginPath();
             ctx.rect(drawX, drawY, drawW, drawH);
             if (isHovered) {
-                ctx.shadowColor = 'rgba(80, 235, 255, 0.95)';
+                ctx.shadowColor = UI_THEME.baseColor;
                 ctx.shadowBlur = 14;
-                ctx.strokeStyle = 'rgba(150, 245, 255, 1)';
+                ctx.strokeStyle = UI_THEME.baseColor;
                 ctx.lineWidth = 3;
             } else {
-                ctx.strokeStyle = 'rgba(0, 210, 235, 0.18)';
+                ctx.strokeStyle = UI_THEME.ultraLight;
                 ctx.lineWidth = 1;
             }
             ctx.stroke();
@@ -370,9 +368,9 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
 
         ctx.restore();
 
-        // Fine ligne de séparation cyan entre la mosaïque et la barre du bouton
+        // Fine ligne de séparation entre la mosaïque et la barre du bouton
         ctx.save();
-        ctx.strokeStyle = 'rgba(0, 210, 235, 0.35)';
+        ctx.strokeStyle = UI_THEME.light;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(GRID_X, GRID_Y + GRID_H);
@@ -387,14 +385,14 @@ export function initHomeMenu({ sceneEl, onSelectItem, onExit }) {
             const trackH = GRID_H;
             const trackW = 4;
 
-            ctx.fillStyle = 'rgba(0, 210, 235, 0.18)';
+            ctx.fillStyle = UI_THEME.ultraLight;
             ctx.fillRect(trackX, trackY, trackW, trackH);
 
             const totalH = GRID_H + maxScrollY;
             const thumbH = Math.max(48, (GRID_H / totalH) * trackH);
             const thumbY = trackY + (scrollY / maxScrollY) * (trackH - thumbH);
 
-            ctx.fillStyle = 'rgba(100, 235, 255, 0.8)';
+            ctx.fillStyle = UI_THEME.light;
             ctx.fillRect(trackX, thumbY, trackW, thumbH);
         }
 
