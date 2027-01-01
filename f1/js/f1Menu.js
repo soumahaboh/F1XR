@@ -119,7 +119,8 @@ export function initF1Menu({ sceneEl }) {
     let f1QuestionCards = null;
 
     // Chargement des 10 questions/réponses depuis data/f1.json
-    fetch('../f1/data/f1.json')
+    // Chargement des 10 questions/réponses depuis data/question_reponse.json
+    fetch('../f1/data/question_reponse.json')
         .then((res) => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
