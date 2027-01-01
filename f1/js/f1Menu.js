@@ -127,7 +127,7 @@ export function initF1Menu({ sceneEl }) {
         })
         .then((data) => {
             const cards = (data.qa || []).map((item, i) => ({
-                title: `QUESTION ${String(i + 1).padStart(2, '0')}`,
+                title: String(i + 1).padStart(2, '0'),
                 body: item.q,
                 answer: item.r
             }));

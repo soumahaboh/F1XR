@@ -239,9 +239,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.lineTo(CANVAS_W / 2 + 270, 114);
         ctx.stroke();
 
-        ctx.fillStyle = UI_THEME.text;
-        ctx.font = `700 28px ${font}`;
-        ctx.fillText('Explore the deck:', CANVAS_W / 2, 162);
+        //ctx.fillStyle = UI_THEME.text;
+        //ctx.font = `700 28px ${font}`;
+        //ctx.fillText('Explore the deck:', CANVAS_W / 2, 162);
 
         // 3. Bouton de fermeture "CLOSE X" en haut à droite
         const closeX = CANVAS_W - 150;
@@ -279,11 +279,11 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
-            // Titre de la carte
+            // Titre de la carte (numéro grand et confortable)
             ctx.fillStyle = UI_THEME.text;
-            ctx.font = `800 32px ${font}`;
+            ctx.font = `800 56px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText(card.title, x + cardW / 2, cardY + 58);
+            ctx.fillText(card.title, x + cardW / 2, cardY + 64);
 
             // Ligne de séparation sous le titre
             ctx.strokeStyle = UI_THEME.light;
@@ -312,9 +312,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             ctx.stroke();
 
             ctx.fillStyle = UI_THEME.text;
-            ctx.font = `700 18px ${font}`;
+            ctx.font = `700 20px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText('SEE ANSWER  ->', bx + cardBtnW / 2, by + 30);
+            ctx.fillText('ANSWER', bx + cardBtnW / 2, by + 31);
         });
 
         ctx.restore();
