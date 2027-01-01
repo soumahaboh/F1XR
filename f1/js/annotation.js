@@ -113,7 +113,7 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
     }
 };
 
-// --- Chargement automatique des annotations F1 dès que la scène est prête ---
-document.addEventListener('DOMContentLoaded', () => {
+// --- Chargement automatique des annotations F1 dès que tous les modules (dont UI_THEME) sont prêts ---
+window.addEventListener('load', () => {
     window.loadAnnotations('../f1/data/annotation.json', 'f1-assemblee');
 });
