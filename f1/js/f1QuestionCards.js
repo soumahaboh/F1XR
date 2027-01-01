@@ -101,7 +101,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
     const CANVAS_H = 780;
     const PLANE_W = 1.85;
     const PLANE_H = 1.03;
-    const VISIBLE_COUNT = 4; // Nombre de cartes affichées simultanément
+    const VISIBLE_COUNT = 3; // Nombre de cartes affichées simultanément
 
     // --- Entité A-Frame principale du panneau ---
     const cardsEntity = document.createElement('a-entity');
@@ -127,9 +127,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
     cardsEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
     // --- Dimensions des cartes (partagées entre le dessin et les hit zones) ---
-    const cardW = 266;
-    const cardH = 420;
-    const gap = 26;
+    const cardW = 356;
+    const cardH = 385;
+    const gap = 36;
     const step = cardW + gap;
     const totalW = VISIBLE_COUNT * cardW + (VISIBLE_COUNT - 1) * gap;
     const startX = (CANVAS_W - totalW) / 2;
@@ -138,7 +138,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
     // --- Dimensions du bouton "SEE ANSWER" en bas de chaque carte ---
     const cardBtnW = cardW - 44;
     const cardBtnH = 48;
-    const cardBtnOffsetY = cardH - 68;
+    const cardBtnOffsetY = cardH - 82;
 
     // --- État de défilement et d'animation ---
     let targetIndex = 0;       // Index cible de la 1re carte visible (entier)
