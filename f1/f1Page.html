@@ -30,8 +30,8 @@
             left: 16px;
             z-index: 9999;
             padding: 10px 18px;
-            background: rgba(0, 220, 255, 0.2);
-            border: 2px solid #00e5ff;
+            background: transparent;
+            border: 2px solid transparent;
             color: #ffffff;
             font-family: "Open Sans", sans-serif;
             font-weight: 700;
@@ -66,8 +66,7 @@
         <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
             <!-- Anneau lumineux de transition (caché au repos) -->
             <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
-                scale="0.1 0.1 0.1"
-                material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
+                scale="0.1 0.1 0.1" material="opacity: 0; transparent: true; side: double; shader: flat;"
                 visible="false"></a-ring>
 
             <!-- Voiture assemblée (visible au démarrage, les annotations sont injectées ici) -->
@@ -81,9 +80,9 @@
         <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
 
         <!-- Hand Tracking Meta Quest 3 (mains nues) -->
-        <a-entity id="hand-right-tracking" hand-tracking-controls="hand: right; modelColor: #00f5ff;"
+        <a-entity id="hand-right-tracking" hand-tracking-controls="hand: right;"
             raycaster="objects: .cliquable"></a-entity>
-        <a-entity id="hand-left-tracking" hand-tracking-controls="hand: left; modelColor: #00f5ff;"
+        <a-entity id="hand-left-tracking" hand-tracking-controls="hand: left;"
             raycaster="objects: .cliquable"></a-entity>
     </a-scene>
 
@@ -155,6 +154,30 @@
                 }, 360);
             }, 180);
         };
+    </script>
+
+    <script type="module">
+        import { UI_THEME } from '../share/uiTheme.js';
+
+        const btnArTop = document.getElementById('btn-ar-top');
+        const explodePulse = document.getElementById('explode-pulse');
+        const handRightTracking = document.getElementById('hand-right-tracking');
+        const handLeftTracking = document.getElementById('hand-left-tracking');
+
+        if (btnArTop) {
+            btnArTop.style.background = UI_THEME.ultraLight;
+            btnArTop.style.borderColor = UI_THEME.baseColor;
+            btnArTop.style.color = UI_THEME.text;
+        }
+        if (explodePulse) {
+            explodePulse.setAttribute('material', 'color', UI_THEME.baseColor);
+        }
+        if (handRightTracking) {
+            handRightTracking.setAttribute('hand-tracking-controls', `hand: right; modelColor: ${UI_THEME.baseColor};`);
+        }
+        if (handLeftTracking) {
+            handLeftTracking.setAttribute('hand-tracking-controls', `hand: left; modelColor: ${UI_THEME.baseColor};`);
+        }
     </script>
     <script type="module" src="js/mainF1.js"></script>
 </body>

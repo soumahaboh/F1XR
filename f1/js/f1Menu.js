@@ -4,6 +4,7 @@ import { initOtherF1Model } from './otherF1Model.js';
 import { initF1QuestionCards } from './f1QuestionCards.js';
 import { initF1AnswerCard } from './f1AnswerCard.js';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
+import { UI_THEME } from '../../share/uiTheme.js';
 
 function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.beginPath();
@@ -232,7 +233,7 @@ export function initF1Menu({ sceneEl }) {
 
         // 1. Fond beaucoup plus transparent + image F1 légère
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.fillStyle = 'rgba(4, 14, 22, 0.34)';
+        ctx.fillStyle = UI_THEME.bgDark;
         ctx.fill();
 
         if (bgImage) {
@@ -244,65 +245,71 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         }
 
-        // Lueur cyan subtile en fond
+        // Lueur subtile en fond
         const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
-        glow.addColorStop(0, 'rgba(0, 225, 255, 0.08)');
+        glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 2. Cadre principal HUD cyan biseauté
+        // 2. Cadre principal HUD biseauté
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.78)';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
         // Accents horizontaux fins
-        ctx.fillStyle = '#00e5ff';
+        ctx.fillStyle = UI_THEME.baseColor;
         ctx.fillRect(140, 17, 180, 6);
         ctx.fillRect(140, CANVAS_H - 23, 180, 6);
 
         // 3. En-tête gauche : MODE SELECT (sans trait vertical)
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 58px ${font}`;
         ctx.textAlign = 'left';
         ctx.fillText('MODE SELECT', 84, 122);
 
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = UI_THEME.baseColor;
         ctx.font = `700 24px ${font}`;
         ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 84, 162);
 
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.80)';
+        ctx.save();
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `500 18px ${font}`;
         ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
+        ctx.restore();
 
         // 4. Grandes cartes gauche (sans traits verticaux, fond plus transparent)
         mainCards.forEach((c) => {
             const isActive = activeTab === c.id;
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 20);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
+            ctx.fillStyle = isActive ? UI_THEME.ultraLight : UI_THEME.bgDark;
             ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
+            ctx.strokeStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
             ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
-            // Ligne d'accent cyan en haut à gauche
-            ctx.fillStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.78)';
+            // Ligne d'accent en haut à gauche
+            ctx.fillStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
             ctx.fillRect(c.x + 34, c.y - 3, 150, 5);
 
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 40px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText(c.title, c.x + 38, c.y + 74);
 
-            ctx.fillStyle = '#7dd3fc';
+            ctx.fillStyle = UI_THEME.light;
             ctx.font = `600 17px ${font}`;
             ctx.fillText(c.subtitle, c.x + 38, c.y + 104);
 
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `400 21px ${font}`;
             wrapText(ctx, c.desc, c.x + 38, c.y + 140, c.w - 76, 28);
+            ctx.restore();
         });
 
         // 5. Cartes empilées droite (sans séparateur vertical, titres dégagés)
@@ -318,44 +325,47 @@ export function initF1Menu({ sceneEl }) {
             }
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
-            ctx.fillStyle = isActive ? 'rgba(0, 180, 220, 0.24)' : 'rgba(7, 24, 38, 0.40)';
+            ctx.fillStyle = isActive ? UI_THEME.ultraLight : UI_THEME.bgDark;
             ctx.fill();
-            ctx.strokeStyle = isActive ? '#00f5ff' : 'rgba(0, 225, 255, 0.62)';
+            ctx.strokeStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
             ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
             // Petit onglet "SELECT SUB MODE" en haut à gauche
-            ctx.fillStyle = '#00d8f5';
+            ctx.fillStyle = UI_THEME.baseColor;
             ctx.fillRect(c.x + 18, c.y - 3, 138, 5);
-            ctx.fillStyle = '#7dd3fc';
+            ctx.fillStyle = UI_THEME.light;
             ctx.font = `700 13px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
 
             // Titre bien dégagé à gauche
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 25px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText(title, c.x + 24, c.y + 78);
 
             // Description à droite (sans trait qui la coupe)
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+            ctx.save();
+            ctx.globalAlpha = 0.88;
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `400 15px ${font}`;
             wrapText(ctx, c.desc, c.x + 236, c.y + 58, c.w - 256, 21);
+            ctx.restore();
         });
 
         // 6. Bandeau vertical à droite : FORMULA 1 ARCHIVE
         ctx.save();
         drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
-        ctx.fillStyle = 'rgba(0, 215, 255, 0.12)';
+        ctx.fillStyle = UI_THEME.ultraLight;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0, 225, 255, 0.58)';
+        ctx.strokeStyle = UI_THEME.light;
         ctx.lineWidth = 2;
         ctx.stroke();
 
         ctx.translate(CANVAS_W - 54, CANVAS_H / 2);
         ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = '#e0f2fe';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 20px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('FORMULA 1 ARCHIVE', 0, 7);
