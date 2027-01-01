@@ -24,11 +24,13 @@ export const UI_THEME = {
     // 3. Variante très légère
     ultraLight: `rgba(${r}, ${g}, ${b}, 0.16)`,
 
-    // Neutres fixes
+    // Neutres & fonds
     text: '#ffffff',
-    bgDark: 'rgba(4, 14, 22, 0.34)'
+    bgDark: 'rgba(4, 14, 22, 0.34)', // Pour les fenêtres principales (Home, MODE SELECT)
+    bgPopup: `rgba(${Math.round(r * 0.08)}, ${Math.round(g * 0.08)}, ${Math.round(b * 0.08)}, 0.92)` // Fond sombre teinté pour les pop-ups
 };
 
 if (typeof window !== 'undefined') {
     window.UI_THEME = UI_THEME;
 }
+

@@ -1,9 +1,10 @@
 // js/f1QuestionCards.js — Pop-up Q&A en cartes verticales avec défilement horizontal fluide (420 ms)
-// Chaque carte possède son propre bouton SEE ANSWER en bas
+// Chaque carte possède son propre bouton "SEE ANSWER" en bas pour ouvrir f1AnswerCard.
 
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
 import { UI_THEME } from '../../share/uiTheme.js';
 
+// --- Données par défaut (remplacées dès qu'un JSON est branché) ---
 const PLACEHOLDER_CARDS = [
     {
         title: 'CARD 01',
@@ -31,6 +32,9 @@ const PLACEHOLDER_CARDS = [
     }
 ];
 
+/**
+ * Découpe un texte en plusieurs lignes pour qu'il reste dans la largeur maxWidth du canvas.
+ */
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     const words = text.split(' ');
     let line = '';
@@ -49,6 +53,9 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
+/**
+ * Trace un rectangle à coins arrondis sur le canvas 2D.
+ */
 function drawRoundedRect(ctx, x, y, w, h, r = 10) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -63,8 +70,12 @@ function drawRoundedRect(ctx, x, y, w, h, r = 10) {
     ctx.closePath();
 }
 
+/**
+ * Crée un plan A-Frame invisible superposé au canvas pour capter les clics (raycaster VR/souris).
+ */
 function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, onClick }) {
     const btn = document.createElement('a-plane');
+    // Conversion des coordonnées pixels (canvas 2D) vers les coordonnées mètres (plan 3D)
     const worldW = (w / canvasW) * planeW;
     const worldH = (h / canvasH) * planeH;
     const worldX = ((x + w / 2) / canvasW - 0.5) * planeW;
@@ -79,21 +90,27 @@ function createHitZone(parent, { x, y, w, h, canvasW, canvasH, planeW, planeH, o
     return btn;
 }
 
+/**
+ * Initialise le panneau des cartes Questions & Réponses dans la scène A-Frame.
+ */
 export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeAnswer = null }) {
     if (!sceneEl) return null;
 
+    // --- Dimensions du canvas 2D et du panneau 3D ---
     const CANVAS_W = 1400;
     const CANVAS_H = 780;
     const PLANE_W = 1.85;
     const PLANE_H = 1.03;
-    const VISIBLE_COUNT = 4;
+    const VISIBLE_COUNT = 4; // Nombre de cartes affichées simultanément
 
+    // --- Entité A-Frame principale du panneau ---
     const cardsEntity = document.createElement('a-entity');
     cardsEntity.setAttribute('id', 'f1-question-cards');
-    cardsEntity.setAttribute('position', '0 1.25 -1.42');
+    cardsEntity.setAttribute('position', '0 1.25 -1.42'); // Devant f1Menu (-1.65)
     cardsEntity.setAttribute('visible', 'false');
     sceneEl.appendChild(cardsEntity);
 
+    // --- Texture dynamique générée depuis un canvas 2D ---
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
@@ -109,7 +126,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
     });
     cardsEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    // Dimensions des cartes (partagées entre le dessin et les hit zones)
+    // --- Dimensions des cartes (partagées entre le dessin et les hit zones) ---
     const cardW = 266;
     const cardH = 420;
     const gap = 26;
@@ -118,21 +135,25 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
     const startX = (CANVAS_W - totalW) / 2;
     const cardY = 200;
 
-    // Dimensions du bouton "SEE ANSWER" en bas de chaque carte
+    // --- Dimensions du bouton "SEE ANSWER" en bas de chaque carte ---
     const cardBtnW = cardW - 44;
     const cardBtnH = 48;
     const cardBtnOffsetY = cardH - 68;
 
-    let targetIndex = 0;       // Index cible (entier)
-    let scrollOffset = 0;      // Position animée (décimale)
-    let animStartVal = 0;      // Position au début de l'animation
-    let animStartTime = 0;     // Timestamp du début
-    let animTimer = null;      // Timer d'animation
-    const ANIM_DURATION = 420; // Durée en ms (glissement fluide et bien visible)
+    // --- État de défilement et d'animation ---
+    let targetIndex = 0;       // Index cible de la 1re carte visible (entier)
+    let scrollOffset = 0;      // Position courante interpolée (décimale)
+    let animStartVal = 0;      // Position au lancement de l'animation
+    let animStartTime = 0;     // Timestamp de départ (performance.now)
+    let animTimer = null;      // Identifiant du setInterval actif
+    const ANIM_DURATION = 420; // Durée du glissement en ms
 
     const maxScroll = Math.max(0, cards.length - VISIBLE_COUNT);
     const hitZones = [];
 
+    /**
+     * Force les contrôleurs VR à recalculer la liste des objets cliquables.
+     */
     function refreshRaycasters() {
         ['hand-right', 'hand-left'].forEach((id) => {
             const h = document.getElementById(id);
@@ -142,6 +163,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         });
     }
 
+    /**
+     * Active ou désactive les hit zones (classe CSS .cliquable).
+     */
     function setInteractive(active) {
         hitZones.forEach((el) => {
             if (active) el.classList.add('cliquable');
@@ -150,6 +174,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         refreshRaycasters();
     }
 
+    /**
+     * Anime le glissement horizontal des cartes vers targetIndex (ease-out cubic).
+     */
     function startAnimation() {
         if (animTimer) {
             clearInterval(animTimer);
@@ -162,8 +189,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         animTimer = setInterval(() => {
             const elapsed = performance.now() - animStartTime;
             const t = Math.min(1, elapsed / ANIM_DURATION);
-            // Courbe douce ease-out cubic
-            const eased = 1 - Math.pow(1 - t, 3);
+            const eased = 1 - Math.pow(1 - t, 3); // Décélération douce en fin de course
 
             scrollOffset = animStartVal + (targetIndex - animStartVal) * eased;
             render();
@@ -174,28 +200,33 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
                 clearInterval(animTimer);
                 animTimer = null;
             }
-        }, 16); // ~60 images/seconde, fonctionne même en WebXR/VR
+        }, 16); // ~60 FPS, compatible WebXR/VR
     }
 
+    /**
+     * Redessine l'intégralité du panneau Q&A sur le canvas 2D.
+     */
     function render() {
         const font = UI_FONT;
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // 1. Fond sombre
-        ctx.fillStyle = UI_THEME.bgDark;
+        // 1. Fond sombre teinté (masque le menu MODE SELECT derrière)
+        ctx.fillStyle = UI_THEME.bgPopup;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
+        // Lueur radiale discrète en bas à droite
         const glow = ctx.createRadialGradient(CANVAS_W * 0.85, CANVAS_H * 0.85, 30, CANVAS_W * 0.85, CANVAS_H * 0.85, 420);
         glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
+        // Bordure extérieure principale du panneau
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 3;
         ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
 
-        // 2. Titre
+        // 2. En-tête (titre principal, ligne de séparation et sous-titre)
         ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 44px ${font}`;
         ctx.textAlign = 'center';
@@ -212,7 +243,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.font = `700 28px ${font}`;
         ctx.fillText('Explore the deck:', CANVAS_W / 2, 162);
 
-        // 3. Bouton CLOSE X
+        // 3. Bouton de fermeture "CLOSE X" en haut à droite
         const closeX = CANVAS_W - 150;
         const closeY = 34;
         const closeW = 114;
@@ -228,7 +259,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.textAlign = 'center';
         ctx.fillText('CLOSE X', closeX + closeW / 2, closeY + 32);
 
-        // 4. Zone de défilement découpée (clip) pour les cartes
+        // 4. Zone de défilement découpée (clip) pour masquer les cartes hors cadre
         ctx.save();
         ctx.beginPath();
         ctx.rect(startX - 4, cardY - 6, totalW + 8, cardH + 12);
@@ -237,9 +268,10 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         cards.forEach((card, i) => {
             const x = startX + (i - scrollOffset) * step;
 
-            // Ne dessine pas les cartes complètement hors de la fenêtre visible
+            // Ignore les cartes complètement hors de la zone visible
             if (x + cardW < startX - 20 || x > startX + totalW + 20) return;
 
+            // Cadre de la carte
             drawRoundedRect(ctx, x, cardY, cardW, cardH, 10);
             ctx.fillStyle = UI_THEME.bgDark;
             ctx.fill();
@@ -247,13 +279,13 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
-            // Titre
+            // Titre de la carte
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 32px ${font}`;
             ctx.textAlign = 'center';
             ctx.fillText(card.title, x + cardW / 2, cardY + 58);
 
-            // Ligne d'accent
+            // Ligne de séparation sous le titre
             ctx.strokeStyle = UI_THEME.light;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
@@ -261,7 +293,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             ctx.lineTo(x + cardW - 36, cardY + 80);
             ctx.stroke();
 
-            // Texte
+            // Corps de la question
             ctx.save();
             ctx.globalAlpha = 0.9;
             ctx.fillStyle = UI_THEME.text;
@@ -269,7 +301,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             wrapText(ctx, card.body, x + cardW / 2, cardY + 124, cardW - 44, 32);
             ctx.restore();
 
-            // Bouton SEE ANSWER en bas de la carte
+            // Bouton "SEE ANSWER ->" en bas de la carte
             const bx = x + 22;
             const by = cardY + cardBtnOffsetY;
             drawRoundedRect(ctx, bx, by, cardBtnW, cardBtnH, 8);
@@ -287,11 +319,12 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
 
         ctx.restore();
 
-        // 5. Flèches < et >
+        // 5. Flèches de navigation gauche (<) et droite (>)
         const arrowY = cardY + cardH / 2 - 42;
         const arrowW = 58;
         const arrowH = 84;
 
+        // Flèche gauche (<) — désactivée visuellement quand on est au début
         drawRoundedRect(ctx, 26, arrowY, arrowW, arrowH, 10);
         ctx.fillStyle = targetIndex > 0 ? UI_THEME.ultraLight : UI_THEME.bgDark;
         ctx.fill();
@@ -306,6 +339,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.fillText('<', 26 + arrowW / 2, arrowY + 55);
         ctx.restore();
 
+        // Flèche droite (>) — désactivée visuellement quand on est à la fin
         const rightArrowX = CANVAS_W - 26 - arrowW;
         drawRoundedRect(ctx, rightArrowX, arrowY, arrowW, arrowH, 10);
         ctx.fillStyle = targetIndex < maxScroll ? UI_THEME.ultraLight : UI_THEME.bgDark;
@@ -321,16 +355,18 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.fillText('>', rightArrowX + arrowW / 2, arrowY + 55);
         ctx.restore();
 
-        // 6. Barre de scroll horizontale (animée avec scrollOffset)
+        // 6. Barre de progression / scroll horizontale en bas
         const trackX = startX;
         const trackY = cardY + cardH + 54;
         const trackW = totalW;
         const trackH = 12;
 
+        // Rail de fond
         drawRoundedRect(ctx, trackX, trackY, trackW, trackH, 6);
         ctx.fillStyle = UI_THEME.ultraLight;
         ctx.fill();
 
+        // Curseur actif (synchronisé avec scrollOffset)
         const thumbRatio = Math.min(1, VISIBLE_COUNT / Math.max(1, cards.length));
         const thumbW = Math.max(80, trackW * thumbRatio);
         const scrollProgress = maxScroll > 0 ? scrollOffset / maxScroll : 0;
@@ -340,6 +376,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.fillStyle = UI_THEME.baseColor;
         ctx.fill();
 
+        // Indicateur texte (ex: "1–4 / 6")
         ctx.save();
         ctx.globalAlpha = 0.85;
         ctx.fillStyle = UI_THEME.text;
@@ -353,6 +390,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         texture.needsUpdate = true;
     }
 
+    /**
+     * Ouvre le panneau, réinitialise le scroll au début et active les interactions.
+     */
     function open() {
         targetIndex = 0;
         scrollOffset = 0;
@@ -365,6 +405,9 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         render();
     }
 
+    /**
+     * Ferme le panneau, stoppe l'animation en cours et désactive les interactions.
+     */
     function close() {
         if (animTimer) {
             clearInterval(animTimer);
@@ -374,14 +417,16 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         setInteractive(false);
     }
 
-    // Hit zone : CLOSE X
+    // --- Création des zones cliquables (Hit Zones) ---
+
+    // Bouton CLOSE X
     hitZones.push(createHitZone(cardsEntity, {
         x: CANVAS_W - 150, y: 34, w: 114, h: 50,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
         onClick: close
     }));
 
-    // Hit zone : flèche gauche <
+    // Flèche gauche (<)
     hitZones.push(createHitZone(cardsEntity, {
         x: 26, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
@@ -393,7 +438,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         }
     }));
 
-    // Hit zone : flèche droite >
+    // Flèche droite (>)
     hitZones.push(createHitZone(cardsEntity, {
         x: CANVAS_W - 26 - 58, y: cardY + cardH / 2 - 42, w: 58, h: 84,
         canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
@@ -405,7 +450,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         }
     }));
 
-    // Hit zones : bouton SEE ANSWER en bas de chacune des 4 cartes visibles
+    // Boutons "SEE ANSWER" des 4 cartes actuellement visibles
     for (let i = 0; i < VISIBLE_COUNT; i++) {
         const bx = startX + i * step + 22;
         const by = cardY + cardBtnOffsetY;
@@ -422,6 +467,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         }));
     }
 
+    // Premier rendu immédiat + re-rendu dès que la police est chargée
     render();
     onFontReady(() => render());
 

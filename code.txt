@@ -2,6 +2,7 @@
 // Chaque carte possède son propre bouton SEE ANSWER en bas
 
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
+import { UI_THEME } from '../../share/uiTheme.js';
 
 const PLACEHOLDER_CARDS = [
     {
@@ -181,33 +182,33 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
         // 1. Fond sombre
-        ctx.fillStyle = 'rgba(5, 10, 16, 0.92)';
+        ctx.fillStyle = UI_THEME.bgDark;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
         const glow = ctx.createRadialGradient(CANVAS_W * 0.85, CANVAS_H * 0.85, 30, CANVAS_W * 0.85, CANVAS_H * 0.85, 420);
-        glow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+        glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 3;
         ctx.strokeRect(2, 2, CANVAS_W - 4, CANVAS_H - 4);
 
         // 2. Titre
-        ctx.fillStyle = '#bae6fd';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 44px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('QUESTIONS & ANSWERS', CANVAS_W / 2, 92);
 
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.strokeStyle = UI_THEME.light;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(CANVAS_W / 2 - 270, 114);
         ctx.lineTo(CANVAS_W / 2 + 270, 114);
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `700 28px ${font}`;
         ctx.fillText('Explore the deck:', CANVAS_W / 2, 162);
 
@@ -217,12 +218,12 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         const closeW = 114;
         const closeH = 50;
         drawRoundedRect(ctx, closeX, closeY, closeW, closeH, 8);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        ctx.fillStyle = UI_THEME.ultraLight;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `700 20px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('CLOSE X', closeX + closeW / 2, closeY + 32);
@@ -240,20 +241,20 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             if (x + cardW < startX - 20 || x > startX + totalW + 20) return;
 
             drawRoundedRect(ctx, x, cardY, cardW, cardH, 10);
-            ctx.fillStyle = 'rgba(8, 15, 24, 0.88)';
+            ctx.fillStyle = UI_THEME.bgDark;
             ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+            ctx.strokeStyle = UI_THEME.light;
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
             // Titre
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 32px ${font}`;
             ctx.textAlign = 'center';
             ctx.fillText(card.title, x + cardW / 2, cardY + 58);
 
-            // Ligne d'accent cyan
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+            // Ligne d'accent
+            ctx.strokeStyle = UI_THEME.light;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(x + 36, cardY + 80);
@@ -261,21 +262,24 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
             ctx.stroke();
 
             // Texte
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `400 21px ${font}`;
             wrapText(ctx, card.body, x + cardW / 2, cardY + 124, cardW - 44, 32);
+            ctx.restore();
 
             // Bouton SEE ANSWER en bas de la carte
             const bx = x + 22;
             const by = cardY + cardBtnOffsetY;
             drawRoundedRect(ctx, bx, by, cardBtnW, cardBtnH, 8);
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.fillStyle = UI_THEME.ultraLight;
             ctx.fill();
-            ctx.strokeStyle = '#38bdf8';
+            ctx.strokeStyle = UI_THEME.baseColor;
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = UI_THEME.text;
             ctx.font = `700 18px ${font}`;
             ctx.textAlign = 'center';
             ctx.fillText('SEE ANSWER  ->', bx + cardBtnW / 2, by + 30);
@@ -289,27 +293,33 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         const arrowH = 84;
 
         drawRoundedRect(ctx, 26, arrowY, arrowW, arrowH, 10);
-        ctx.fillStyle = targetIndex > 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
+        ctx.fillStyle = targetIndex > 0 ? UI_THEME.ultraLight : UI_THEME.bgDark;
         ctx.fill();
-        ctx.strokeStyle = targetIndex > 0 ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+        ctx.strokeStyle = targetIndex > 0 ? UI_THEME.baseColor : UI_THEME.ultraLight;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = targetIndex > 0 ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
+        ctx.save();
+        ctx.globalAlpha = targetIndex > 0 ? 1 : 0.35;
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 38px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('<', 26 + arrowW / 2, arrowY + 55);
+        ctx.restore();
 
         const rightArrowX = CANVAS_W - 26 - arrowW;
         drawRoundedRect(ctx, rightArrowX, arrowY, arrowW, arrowH, 10);
-        ctx.fillStyle = targetIndex < maxScroll ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.4)';
+        ctx.fillStyle = targetIndex < maxScroll ? UI_THEME.ultraLight : UI_THEME.bgDark;
         ctx.fill();
-        ctx.strokeStyle = targetIndex < maxScroll ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+        ctx.strokeStyle = targetIndex < maxScroll ? UI_THEME.baseColor : UI_THEME.ultraLight;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = targetIndex < maxScroll ? '#ffffff' : 'rgba(255, 255, 255, 0.3)';
+        ctx.save();
+        ctx.globalAlpha = targetIndex < maxScroll ? 1 : 0.35;
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 38px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillText('>', rightArrowX + arrowW / 2, arrowY + 55);
+        ctx.restore();
 
         // 6. Barre de scroll horizontale (animée avec scrollOffset)
         const trackX = startX;
@@ -318,7 +328,7 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         const trackH = 12;
 
         drawRoundedRect(ctx, trackX, trackY, trackW, trackH, 6);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillStyle = UI_THEME.ultraLight;
         ctx.fill();
 
         const thumbRatio = Math.min(1, VISIBLE_COUNT / Math.max(1, cards.length));
@@ -327,15 +337,18 @@ export function initF1QuestionCards({ sceneEl, cards = PLACEHOLDER_CARDS, onSeeA
         const thumbX = trackX + scrollProgress * (trackW - thumbW);
 
         drawRoundedRect(ctx, thumbX, trackY, thumbW, trackH, 6);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = UI_THEME.baseColor;
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = UI_THEME.text;
         ctx.font = `600 20px ${font}`;
         ctx.textAlign = 'center';
         const firstShown = targetIndex + 1;
         const lastShown = Math.min(cards.length, targetIndex + VISIBLE_COUNT);
         ctx.fillText(`${firstShown}–${lastShown} / ${cards.length}`, CANVAS_W / 2, trackY + 46);
+        ctx.restore();
 
         texture.needsUpdate = true;
     }
