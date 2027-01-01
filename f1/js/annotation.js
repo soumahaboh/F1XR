@@ -83,7 +83,7 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
             bg.setAttribute('width', '1.15');
             bg.setAttribute('height', '0.32');
             bg.setAttribute('color', '#000000');
-            bg.setAttribute('material', 'opacity: 0.22; transparent: true; depthWrite: false;');
+            bg.setAttribute('material', 'opacity: 0.22; transparent: true; depthWrite: false; alphaTest: 0.01;');
             panel.appendChild(bg);
 
             // Titre de la pièce (couleur d'accent du thème)
@@ -92,7 +92,9 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
             title.setAttribute('color', theme.accent);
             title.setAttribute('align', 'center');
             title.setAttribute('width', '1.8');
-            title.setAttribute('position', '0 0.06 0.01');
+            title.setAttribute('position', '0 0.06 0.03'); // Écarté du fond (0.01 -> 0.03)
+            title.setAttribute('shader', 'msdf');
+            title.setAttribute('negate', 'false');
             panel.appendChild(title);
 
             // Description courte (blanc fixe pour un contraste optimal)
@@ -102,7 +104,9 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
             desc.setAttribute('align', 'center');
             desc.setAttribute('width', '1.0');
             desc.setAttribute('wrap-count', '28');
-            desc.setAttribute('position', '0 -0.05 0.01');
+            desc.setAttribute('position', '0 -0.05 0.03'); // Écarté du fond (0.01 -> 0.03)
+            desc.setAttribute('shader', 'msdf');
+            desc.setAttribute('negate', 'false');
             panel.appendChild(desc);
 
             root.appendChild(panel);
