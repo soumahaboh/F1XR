@@ -79,12 +79,12 @@ window.loadAnnotations = async function (jsonUrl, containerId = 'f1-assemblee') 
             panel.setAttribute('face-camera', '');
 
             // Fond semi-transparent sombre pour la lisibilité du texte en VR
-            const bg = document.createElement('a-plane');
-            bg.setAttribute('width', '1.15');
-            bg.setAttribute('height', '0.32');
-            bg.setAttribute('color', '#000000');
-            bg.setAttribute('material', 'opacity: 0.22; transparent: true; depthWrite: false;');
-            panel.appendChild(bg);
+            //const bg = document.createElement('a-plane');
+            // bg.setAttribute('width', '1.15');
+            //  bg.setAttribute('height', '0.32');
+            // bg.setAttribute('color', '#000000');
+            //  bg.setAttribute('material', 'opacity: 0.22; transparent: true; depthWrite: false;');
+            //   panel.appendChild(bg);
 
             // Titre de la pièce (couleur d'accent du thème)
             const title = document.createElement('a-text');
