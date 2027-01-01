@@ -51,9 +51,6 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
-/**
- * Génère un panneau A-Frame (plane) avec une texture Canvas 2D ultra nette.
- */
 function createAnnotationPanel(label, description, theme) {
     const W = 512;
     const H = 160;
@@ -63,17 +60,27 @@ function createAnnotationPanel(label, description, theme) {
     const ctx = canvas.getContext('2d');
 
     ctx.clearRect(0, 0, W, H);
-
-    // Titre de la pièce (couleur d'accent du thème)
-    ctx.fillStyle = theme.accent;
-    ctx.font = 'bold 42px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+
+    // Ombre portée noire douce pour détacher le texte du menu derrière
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+
+    // Titre de la pièce (couleur d'accent du thème + fin contour noir pour le contraste)
+    ctx.font = 'bold 42px sans-serif';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.strokeText(label || '', W / 2, 46);
+    ctx.fillStyle = theme.accent;
     ctx.fillText(label || '', W / 2, 46);
 
-    // Description courte (blanc)
-    ctx.fillStyle = theme.text;
+    // Description courte (blanc + fin contour noir)
     ctx.font = '600 26px sans-serif';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = theme.text;
     wrapCanvasText(ctx, description || '', W / 2, 96, W - 40, 32);
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -89,12 +96,12 @@ function createAnnotationPanel(label, description, theme) {
         if (mesh) {
             mesh.material.map = texture;
             mesh.material.needsUpdate = true;
+            mesh.renderOrder = 10; // Garantit que l'étiquette passe devant le menu en fond
         }
     });
 
     return plane;
 }
-
 /**
  * Charge un fichier JSON d'annotations et les injecte dans un conteneur A-Frame.
  */
