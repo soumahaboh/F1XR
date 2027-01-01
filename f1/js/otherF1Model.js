@@ -1,5 +1,5 @@
 // js/otherF1Model.js — Carrousel horizontal de sélection des modèles 3D F1 avec glissement fluide (420 ms)
-// Utilise UI_THEME (3 niveaux + bgPopup) pour rester 100 % synchronisé avec le thème global.
+// Utilise UI_THEME (3 niveaux + bgPopup) avec fond quadrillé style HUD et cartes teintées selon BASE_COLOR.
 
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
 import { UI_THEME } from '../../share/uiTheme.js';
@@ -149,10 +149,40 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
 
         ctx.clearRect(0, 0, W, H);
 
-        // 1. Fond principal sombre teinté (UI_THEME.bgPopup masque le menu derrière)
+        // 1. Fond principal sombre teinté (UI_THEME.bgPopup) + grille technique identique à f1AnswerCard
+        ctx.save();
         drawChamferRect(4, 4, W - 8, H - 8, 22);
         ctx.fillStyle = UI_THEME.bgPopup;
         ctx.fill();
+        ctx.clip(); // Découpe la grille à l'intérieur du cadre biseauté
+
+        // Grille technique de fond
+        ctx.strokeStyle = UI_THEME.ultraLight;
+        ctx.lineWidth = 1.5;
+        const stepGrid = 44;
+        for (let gx = 4; gx < W - 4; gx += stepGrid) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 4);
+            ctx.lineTo(gx, H - 4);
+            ctx.stroke();
+        }
+        for (let gy = 4; gy < H - 4; gy += stepGrid) {
+            ctx.beginPath();
+            ctx.moveTo(4, gy);
+            ctx.lineTo(W - 4, gy);
+            ctx.stroke();
+        }
+
+        // Lueur radiale centrale discrète
+        const glow = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.55);
+        glow.addColorStop(0, UI_THEME.ultraLight);
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(4, 4, W - 8, H - 8);
+        ctx.restore();
+
+        // Contour extérieur principal
+        drawChamferRect(4, 4, W - 8, H - 8, 22);
         ctx.lineWidth = 3;
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.stroke();
@@ -195,7 +225,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         // Flèche gauche (‹)
         const prevBox = { x: 24, y: arrowY, w: arrowW, h: arrowH };
         drawChamferRect(prevBox.x, prevBox.y, prevBox.w, prevBox.h, 12);
-        ctx.fillStyle = canPrev ? UI_THEME.ultraLight : UI_THEME.bgDark;
+        ctx.fillStyle = canPrev ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = canPrev ? UI_THEME.baseColor : UI_THEME.ultraLight;
@@ -212,7 +242,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         // Flèche droite (›)
         const nextBox = { x: W - 24 - arrowW, y: arrowY, w: arrowW, h: arrowH };
         drawChamferRect(nextBox.x, nextBox.y, nextBox.w, nextBox.h, 12);
-        ctx.fillStyle = canNext ? UI_THEME.ultraLight : UI_THEME.bgDark;
+        ctx.fillStyle = canNext ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = canNext ? UI_THEME.baseColor : UI_THEME.ultraLight;
@@ -248,9 +278,9 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             // Ignore les cartes complètement hors de la zone visible
             if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
 
-            // Cadre de la carte
+            // Cadre de la carte : fond légèrement transparent dérivé de BASE_COLOR (ultraLight)
             drawChamferRect(x, y, cardW, cardH, 16);
-            ctx.fillStyle = UI_THEME.bgDark;
+            ctx.fillStyle = UI_THEME.ultraLight;
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = UI_THEME.light;
