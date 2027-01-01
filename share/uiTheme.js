@@ -27,7 +27,7 @@ export const UI_THEME = {
     // Neutres & fonds
     text: '#ffffff',
     bgDark: 'rgba(4, 14, 22, 0.34)', // Pour les fenêtres principales (Home, MODE SELECT)
-    bgPopup: `rgba(${Math.round(r * 0.08)}, ${Math.round(g * 0.08)}, ${Math.round(b * 0.08)}, 0.82)` // Fond sombre teinté pour les pop-ups
+    bgPopup: `rgba(${Math.round(r * 0.08)}, ${Math.round(g * 0.08)}, ${Math.round(b * 0.08)}, 0.88)` // Fond sombre teinté pour les pop-ups
 };
 
 if (typeof window !== 'undefined') {
