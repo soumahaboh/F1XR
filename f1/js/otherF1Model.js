@@ -9,12 +9,12 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
 
     // Pour ajouter un nouveau modèle, copie-colle juste une ligne ici :
     const models = [
-        { id: 'f1_1', name: 'F1 Concept', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' },
-        { id: 'amr23', name: 'AMR23', glb: 'amr23.glb', thumb: 'assets/amr23.png', status: 'READY' },
-        { id: 'f1_3', name: 'F1 #3', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' },
-        { id: 'f1_4', name: 'F1 #4', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' },
-        { id: 'f1_5', name: 'F1 #5', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' },
-        { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: 'assets/f1_base.png', status: 'READY' }
+        { id: 'f1_1', name: 'F1 Concept', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
+        { id: 'amr23', name: 'AMR23', glb: 'amr23.glb', thumb: '../f1/assets/amr23.png', status: 'READY' },
+        { id: 'f1_3', name: 'F1 #3', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
+        { id: 'f1_4', name: 'F1 #4', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
+        { id: 'f1_5', name: 'F1 #5', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
+        { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' }
     ];
 
     let targetIndex = 0;       // Index cible (entier)
