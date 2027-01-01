@@ -1,200 +1,131 @@
-<!DOCTYPE html>
-<html lang="fr">
+// share/passthroughSlider.js — Slider sci-fi cyan partagé pour ajuster l'opacité du passthrough
+// La valeur est mémorisée dans localStorage pour être appliquée à toutes les fenêtres (Home, F1XR, ADN, etc.)
 
-<head>
-    <meta charset="UTF-8">
-    <title>XR Archive — Home</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
-    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-    <!-- Composants F1 chargés dans la même scène -->
-    <script src="../f1/js/f1Rotate.js"></script>
-    <script src="../f1/js/annotation.js"></script>
-    <script src="../f1/js/interaction.js"></script>
-    <style>
-        html,
-        body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #050c14;
-            font-family: "Open Sans", sans-serif;
+const STORAGE_KEY = 'mr_passthrough_level'; // 0 = 100% passthrough (transparent), 1 = 100% sombre (VR)
+
+export function getPassthroughLevel(defaultValue = 0.95) {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+            const val = parseFloat(saved);
+            if (!Number.isNaN(val)) return Math.max(0, Math.min(1, val));
         }
+    } catch (e) { }
+    return defaultValue;
+}
 
-        #btn-ar {
-            position: fixed;
-            top: 16px;
-            left: 16px;
-            z-index: 9999;
-            padding: 10px 18px;
-            background: rgba(0, 220, 255, 0.2);
-            border: 2px solid #00e5ff;
-            color: #ffffff;
-            font-family: "Open Sans", sans-serif;
-            font-weight: 700;
-            font-size: 14px;
-            cursor: pointer;
-        }
-    </style>
-</head>
+export function applyPassthroughLevel(level, dimSphereEl) {
+    const clamped = Math.max(0, Math.min(1, level));
+    try {
+        localStorage.setItem(STORAGE_KEY, clamped.toFixed(2));
+    } catch (e) { }
 
-<body>
-    <button id="btn-ar">PASSER EN AR (PASSTHROUGH)</button>
+    const target = dimSphereEl || document.getElementById('dim-sphere');
+    if (target) {
+        target.setAttribute('material', 'opacity', clamped);
+        target.setAttribute('visible', clamped > 0.01);
+    }
+    return clamped;
+}
 
-    <a-scene xr-mode-ui="enabled: true;" webxr="optionalFeatures: hit-test, local-floor, hand-tracking;"
-        renderer="alpha: true; antialias: false; precision: mediump;" cursor="rayOrigin: mouse"
-        raycaster="objects: .cliquable">
+/**
+ * Dessine un slider sci-fi cyan sur un canvas 2D existant
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Object} rect - { x, y, w, h }
+ * @param {number} value - Valeur entre 0 et 1
+ * @param {Object} opts - { label, hovered }
+ */
+export function drawSciFiSlider(ctx, rect, value, opts = {}) {
+    const { x, y, w, h } = rect;
+    const { label = 'PASSTHROUGH', hovered = false } = opts;
+    const clamped = Math.max(0, Math.min(1, value));
 
-        <!-- Préchargement unique des modèles F1 -->
-        <a-assets timeout="30000">
-            <a-asset-item id="f1-assemblee-asset" src="../f1/assets/f1.glb"></a-asset-item>
-            <a-asset-item id="f1-eclatee-asset" src="../f1/assets/f1_eclatee.glb"></a-asset-item>
-        </a-assets>
+    const arrowSize = Math.round(h * 0.62);
+    const trackX = x + arrowSize + 14;
+    const trackW = w - (arrowSize + 14) * 2;
+    const trackH = Math.round(h * 0.48);
+    const trackY = y + Math.round((h - trackH) / 2);
+    const radius = trackH / 2;
 
-        <!-- Voile d'assombrissement du passthrough -->
-        <a-sphere id="dim-sphere" radius="12"
-            material="color: #000000; opacity: 0.95; transparent: true; side: back; depthWrite: false; shader: flat;"></a-sphere>
+    ctx.save();
 
-        <!-- Lumières -->
-        <a-light type="ambient" intensity="1.2"></a-light>
-        <a-light type="directional" position="2 4 2" intensity="1.5"></a-light>
+    // Label au-dessus à gauche + pourcentage à droite
+    if (label) {
+        ctx.font = '700 13px "Open Sans", "Segoe UI", sans-serif';
+        ctx.fillStyle = 'rgba(180, 240, 255, 0.85)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(label, trackX, trackY - 6);
 
-        <!-- Conteneur des modules (f1, puis futurs ADN, ARN...) -->
-        <a-entity id="module-container" visible="false">
-            <a-entity id="f1-root" position="0 0.85 -1.0" scale="0.15 0.15 0.15" auto-rotate="speed: 12" xr-manipulate>
-                <a-ring id="explode-pulse" position="0 0.4 0" rotation="-90 0 0" radius-inner="0.4" radius-outer="0.65"
-                    scale="0.1 0.1 0.1"
-                    material="color: #00f5ff; opacity: 0; transparent: true; side: double; shader: flat;"
-                    visible="false"></a-ring>
-                <a-entity id="f1-assemblee" gltf-model="#f1-assemblee-asset" visible="true"></a-entity>
-                <a-entity id="f1-eclatee" gltf-model="#f1-eclatee-asset" visible="false"></a-entity>
-            </a-entity>
-        </a-entity>
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#00f5ff';
+        ctx.fillText(`${Math.round((1 - clamped) * 100)}%`, trackX + trackW, trackY - 6);
+    }
 
-        <!-- Contrôleurs Meta Quest 3 -->
-        <a-entity id="hand-right" laser-controls="hand: right" raycaster="objects: .cliquable"></a-entity>
-        <a-entity id="hand-left" laser-controls="hand: left" raycaster="objects: .cliquable"></a-entity>
+    // Rail sombre métallique
+    ctx.beginPath();
+    ctx.roundRect(trackX, trackY, trackW, trackH, radius);
+    ctx.fillStyle = 'rgba(10, 18, 26, 0.85)';
+    ctx.fill();
+    ctx.lineWidth = hovered ? 2.5 : 1.8;
+    ctx.strokeStyle = hovered ? 'rgba(130, 248, 255, 0.95)' : 'rgba(200, 230, 240, 0.6)';
+    ctx.stroke();
 
-        <!-- Hand Tracking Meta Quest 3 -->
-        <a-entity id="hand-right-tracking" hand-tracking-controls="hand: right; modelColor: #00f5ff;"
-            raycaster="objects: .cliquable"></a-entity>
-        <a-entity id="hand-left-tracking" hand-tracking-controls="hand: left; modelColor: #00f5ff;"
-            raycaster="objects: .cliquable"></a-entity>
-    </a-scene>
+    // Petits accents métalliques en haut et en bas du rail (style de la référence)
+    ctx.fillStyle = 'rgba(210, 235, 245, 0.75)';
+    ctx.fillRect(trackX + 26, trackY - 4, trackW * 0.28, 3);
+    ctx.fillRect(trackX + trackW * 0.62, trackY + trackH + 1, trackW * 0.28, 3);
 
-    <script>
-        let isTransitioning = false;
-        let currentVueEclatee = false;
+    // Barre interne cyan lumineuse
+    const fillW = Math.max(trackH, trackW * clamped);
+    const grad = ctx.createLinearGradient(trackX, trackY, trackX, trackY + trackH);
+    grad.addColorStop(0, '#c8ffff');
+    grad.addColorStop(0.45, '#00f0ff');
+    grad.addColorStop(1, '#0088aa');
 
-        window.setVueEclatee = function (active) {
-            const assemblee = document.getElementById('f1-assemblee');
-            const eclatee = document.getElementById('f1-eclatee');
-            const pulse = document.getElementById('explode-pulse');
-            if (!assemblee || !eclatee) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(trackX + 3, trackY + 3, Math.max(6, fillW - 6), trackH - 6, radius - 2);
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.95)';
+    ctx.shadowBlur = hovered ? 16 : 10;
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
 
-            if (isTransitioning || active === currentVueEclatee) return;
-            isTransitioning = true;
-            currentVueEclatee = active;
+    // Flèche gauche (◀)
+    const lx = x + arrowSize / 2;
+    const cy = y + h / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#7ff7ff';
+    ctx.beginPath();
+    ctx.moveTo(lx - 8, cy);
+    ctx.lineTo(lx + 7, cy - 10);
+    ctx.lineTo(lx + 7, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
-            const outgoing = active ? assemblee : eclatee;
-            const incoming = active ? eclatee : assemblee;
+    // Flèche droite (▶)
+    const rx = x + w - arrowSize / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#7ff7ff';
+    ctx.beginPath();
+    ctx.moveTo(rx + 8, cy);
+    ctx.lineTo(rx - 7, cy - 10);
+    ctx.lineTo(rx - 7, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
-            if (pulse) {
-                pulse.setAttribute('visible', true);
-                pulse.setAttribute('scale', '0.5 0.5 0.5');
-                pulse.setAttribute('material', 'opacity', 0.85);
-                pulse.setAttribute('animation__scale', {
-                    property: 'scale',
-                    to: '5.5 5.5 5.5',
-                    dur: 550,
-                    easing: 'easeOutQuad'
-                });
-                pulse.setAttribute('animation__fade', {
-                    property: 'material.opacity',
-                    to: 0,
-                    dur: 550,
-                    easing: 'easeOutQuad'
-                });
-            }
+    ctx.restore();
 
-            outgoing.setAttribute('animation__out', {
-                property: 'scale',
-                to: '0.88 0.88 0.88',
-                dur: 180,
-                easing: 'easeInQuad'
-            });
-
-            setTimeout(() => {
-                outgoing.setAttribute('visible', false);
-                outgoing.setAttribute('scale', '1 1 1');
-                outgoing.removeAttribute('animation__out');
-
-                incoming.setAttribute('scale', '0.88 0.88 0.88');
-                incoming.setAttribute('visible', true);
-                incoming.setAttribute('animation__in', {
-                    property: 'scale',
-                    to: '1 1 1',
-                    dur: 340,
-                    easing: 'easeOutBack'
-                });
-
-                setTimeout(() => {
-                    incoming.removeAttribute('animation__in');
-                    if (pulse) {
-                        pulse.setAttribute('visible', false);
-                        pulse.removeAttribute('animation__scale');
-                        pulse.removeAttribute('animation__fade');
-                    }
-                    isTransitioning = false;
-                }, 360);
-            }, 180);
-        };
-    </script>
-
-    <script type="module">
-        import { initHomeMenu } from './js/homeMenu.js';
-
-        const sceneEl = document.querySelector('a-scene');
-        const btnAr = document.getElementById('btn-ar');
-        let f1Loaded = false;
-
-        if (btnAr && sceneEl) {
-            btnAr.addEventListener('click', () => {
-                sceneEl.enterAR();
-            });
-        }
-
-        function start() {
-            initHomeMenu({
-                sceneEl,
-                onSelectItem: async (item) => {
-                    if (!item || !item.url) return;
-
-                    // Si c'est la F1, on l'affiche dans la même scène (zéro coupure de passthrough)
-                    if (item.url.includes('f1') || item.url.includes('F1XR')) {
-                        if (!f1Loaded) {
-                            f1Loaded = true;
-                            await import('../f1/js/mainF1.js');
-                        }
-                        return;
-                    }
-
-                    // Fallback pour les futurs modules non encore intégrés en SPA
-                    window.location.href = item.url;
-                }
-            });
-        }
-
-        if (sceneEl.hasLoaded) {
-            start();
-        } else {
-            sceneEl.addEventListener('loaded', start);
-        }
-    </script>
-</body>
-
-</html>
+    return {
+        leftArrow: { x, y, w: arrowSize + 10, h },
+        track: { x: trackX, y: y, w: trackW, h },
+        rightArrow: { x: x + w - (arrowSize + 10), y, w: arrowSize + 10, h }
+    };
+}

@@ -1,5 +1,7 @@
-// share/passthroughSlider.js — Slider sci-fi cyan partagé pour ajuster l'opacité du passthrough
+// share/passthroughSlider.js — Slider sci-fi partagé pour ajuster l'opacité du passthrough
 // La valeur est mémorisée dans localStorage pour être appliquée à toutes les fenêtres (Home, F1XR, ADN, etc.)
+
+import { UI_THEME } from './uiTheme.js';
 
 const STORAGE_KEY = 'mr_passthrough_level'; // 0 = 100% passthrough (transparent), 1 = 100% sombre (VR)
 
@@ -29,7 +31,7 @@ export function applyPassthroughLevel(level, dimSphereEl) {
 }
 
 /**
- * Dessine un slider sci-fi cyan sur un canvas 2D existant
+ * Dessine un slider sci-fi sur un canvas 2D existant
  * @param {CanvasRenderingContext2D} ctx
  * @param {Object} rect - { x, y, w, h }
  * @param {number} value - Valeur entre 0 et 1
@@ -52,41 +54,41 @@ export function drawSciFiSlider(ctx, rect, value, opts = {}) {
     // Label au-dessus à gauche + pourcentage à droite
     if (label) {
         ctx.font = '700 13px "Open Sans", "Segoe UI", sans-serif';
-        ctx.fillStyle = 'rgba(180, 240, 255, 0.85)';
+        ctx.fillStyle = UI_THEME.text;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
         ctx.fillText(label, trackX, trackY - 6);
 
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#00f5ff';
+        ctx.fillStyle = UI_THEME.baseColor;
         ctx.fillText(`${Math.round((1 - clamped) * 100)}%`, trackX + trackW, trackY - 6);
     }
 
-    // Rail sombre métallique
+    // Rail sombre
     ctx.beginPath();
     ctx.roundRect(trackX, trackY, trackW, trackH, radius);
-    ctx.fillStyle = 'rgba(10, 18, 26, 0.85)';
+    ctx.fillStyle = UI_THEME.bgDark;
     ctx.fill();
     ctx.lineWidth = hovered ? 2.5 : 1.8;
-    ctx.strokeStyle = hovered ? 'rgba(130, 248, 255, 0.95)' : 'rgba(200, 230, 240, 0.6)';
+    ctx.strokeStyle = hovered ? UI_THEME.baseColor : UI_THEME.light;
     ctx.stroke();
 
-    // Petits accents métalliques en haut et en bas du rail (style de la référence)
-    ctx.fillStyle = 'rgba(210, 235, 245, 0.75)';
+    // Petits accents en haut et en bas du rail
+    ctx.fillStyle = UI_THEME.light;
     ctx.fillRect(trackX + 26, trackY - 4, trackW * 0.28, 3);
     ctx.fillRect(trackX + trackW * 0.62, trackY + trackH + 1, trackW * 0.28, 3);
 
-    // Barre interne cyan lumineuse
+    // Barre interne lumineuse (dégradé à partir des 3 niveaux du thème)
     const fillW = Math.max(trackH, trackW * clamped);
     const grad = ctx.createLinearGradient(trackX, trackY, trackX, trackY + trackH);
-    grad.addColorStop(0, '#c8ffff');
-    grad.addColorStop(0.45, '#00f0ff');
-    grad.addColorStop(1, '#0088aa');
+    grad.addColorStop(0, UI_THEME.text);
+    grad.addColorStop(0.45, UI_THEME.baseColor);
+    grad.addColorStop(1, UI_THEME.light);
 
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(trackX + 3, trackY + 3, Math.max(6, fillW - 6), trackH - 6, radius - 2);
-    ctx.shadowColor = 'rgba(0, 240, 255, 0.95)';
+    ctx.shadowColor = UI_THEME.baseColor;
     ctx.shadowBlur = hovered ? 16 : 10;
     ctx.fillStyle = grad;
     ctx.fill();
@@ -96,9 +98,9 @@ export function drawSciFiSlider(ctx, rect, value, opts = {}) {
     const lx = x + arrowSize / 2;
     const cy = y + h / 2;
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+    ctx.shadowColor = UI_THEME.baseColor;
     ctx.shadowBlur = 10;
-    ctx.fillStyle = '#7ff7ff';
+    ctx.fillStyle = UI_THEME.baseColor;
     ctx.beginPath();
     ctx.moveTo(lx - 8, cy);
     ctx.lineTo(lx + 7, cy - 10);
@@ -110,9 +112,9 @@ export function drawSciFiSlider(ctx, rect, value, opts = {}) {
     // Flèche droite (▶)
     const rx = x + w - arrowSize / 2;
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+    ctx.shadowColor = UI_THEME.baseColor;
     ctx.shadowBlur = 10;
-    ctx.fillStyle = '#7ff7ff';
+    ctx.fillStyle = UI_THEME.baseColor;
     ctx.beginPath();
     ctx.moveTo(rx + 8, cy);
     ctx.lineTo(rx - 7, cy - 10);
