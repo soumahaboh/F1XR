@@ -35,21 +35,29 @@ if (btnArTop && sceneEl) {
     btnArTop.addEventListener('click', () => sceneEl.enterAR());
 }
 
-// Menu principal F1 (MODE SELECT)
-initF1Menu({ sceneEl });
+// Menu principal F1 (MODE SELECT) — on garde la référence pour appeler open()/close()
+const f1MenuApi = initF1Menu({ sceneEl });
 
 // Gestion du retour Home et de la réouverture F1 en mode SPA (sans couper le passthrough)
 window.addEventListener('hub:return-home', () => {
-    const f1MenuEl = document.getElementById('f1-menu');
-    if (f1MenuEl) f1MenuEl.setAttribute('visible', 'false');
+    if (f1MenuApi && typeof f1MenuApi.close === 'function') {
+        f1MenuApi.close();
+    } else {
+        const f1MenuEl = document.getElementById('f1-menu');
+        if (f1MenuEl) f1MenuEl.setAttribute('visible', 'false');
+    }
     refreshRaycasters();
 });
 
 window.addEventListener('hub:open-module', (evt) => {
     const item = evt.detail && evt.detail.item;
     if (item && item.url && (item.url.includes('f1') || item.url.includes('F1XR'))) {
-        const f1MenuEl = document.getElementById('f1-menu');
-        if (f1MenuEl) f1MenuEl.setAttribute('visible', 'true');
+        if (f1MenuApi && typeof f1MenuApi.open === 'function') {
+            f1MenuApi.open();
+        } else {
+            const f1MenuEl = document.getElementById('f1-menu');
+            if (f1MenuEl) f1MenuEl.setAttribute('visible', 'true');
+        }
         refreshRaycasters();
     }
 });
