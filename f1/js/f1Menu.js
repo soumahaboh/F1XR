@@ -118,7 +118,6 @@ export function initF1Menu({ sceneEl }) {
     const f1AnswerCard = initF1AnswerCard({ sceneEl });
     let f1QuestionCards = null;
 
-    // Chargement des 10 questions/réponses depuis data/f1.json
     // Chargement des 10 questions/réponses depuis data/question_reponse.json
     fetch('../f1/data/question_reponse.json')
         .then((res) => {
@@ -207,12 +206,27 @@ export function initF1Menu({ sceneEl }) {
 
             if (!modelCache[model.glb]) {
                 const newEl = document.createElement('a-entity');
-                // newEl.setAttribute('gltf-model', model.glb);
                 newEl.setAttribute('gltf-model', `../f1/assets/${model.glb}`);
+
                 const baseScale = defaultModelEl.getAttribute('scale');
+                if (baseScale) {
+                    newEl.setAttribute('scale', `${baseScale.x} ${baseScale.y} ${baseScale.z}`);
+                } else {
+                    newEl.setAttribute('scale', '1 1 1');
+                }
+
                 const baseRot = defaultModelEl.getAttribute('rotation');
-                if (baseScale) newEl.setAttribute('scale', baseScale);
-                if (baseRot) newEl.setAttribute('rotation', baseRot);
+                if (baseRot) {
+                    newEl.setAttribute('rotation', `${baseRot.x} ${baseRot.y} ${baseRot.z}`);
+                }
+
+                newEl.addEventListener('model-loaded', () => {
+                    console.log('✅ Modèle chargé :', model.glb);
+                });
+                newEl.addEventListener('model-error', (e) => {
+                    console.error('❌ Erreur chargement :', model.glb, e.detail);
+                });
+
                 root.appendChild(newEl);
                 modelCache[model.glb] = newEl;
             }
