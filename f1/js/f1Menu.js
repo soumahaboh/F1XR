@@ -2,7 +2,7 @@
 // Centralise la navigation entre le Q&A (f1QuestionCards / f1AnswerCard),
 // le carrousel de modèles 3D (otherF1Model) et les commandes de vue (explode, reset, rotate, home).
 
-import { initOtherF1Model } from './otherF1Model.js?v=2';
+import { initOtherF1Model } from './otherF1Model.js?v=3';
 import { initF1QuestionCards } from './f1QuestionCards.js';
 import { initF1AnswerCard } from './f1AnswerCard.js';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
@@ -12,9 +12,6 @@ import { UI_THEME } from '../../share/uiTheme.js';
 // 1. Utilitaires de dessin Canvas 2D et de zones cliquables (hit zones)
 // =============================================================================
 
-/**
- * Trace un rectangle à coins biseautés (style HUD sci-fi).
- */
 function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.beginPath();
     ctx.moveTo(x + cut, y);
@@ -28,9 +25,6 @@ function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
     ctx.closePath();
 }
 
-/**
- * Découpe un texte sur plusieurs lignes pour qu'il reste dans maxWidth.
- */
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     const words = text.split(' ');
     let line = '';
@@ -49,12 +43,8 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     ctx.fillText(line.trim(), x, curY);
 }
 
-/**
- * Crée un plan A-Frame invisible superposé au canvas pour capter les clics VR / souris.
- */
 function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, planeW = 1.92, planeH = 1.08, onClick }) {
     const btn = document.createElement('a-plane');
-    // Conversion pixels (canvas 2D) -> mètres (espace 3D A-Frame)
     const worldW = (w / canvasW) * planeW;
     const worldH = (h / canvasH) * planeH;
     const worldX = ((x + w / 2) / canvasW - 0.5) * planeW;
@@ -77,19 +67,16 @@ function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, plan
 export function initF1Menu({ sceneEl }) {
     if (!sceneEl) return null;
 
-    // --- Dimensions du canvas 2D et du panneau 3D ---
     const CANVAS_W = 1408;
     const CANVAS_H = 792;
     const PLANE_W = 1.92;
     const PLANE_H = 1.08;
 
-    // --- Entité A-Frame principale du menu ---
     const menuEntity = document.createElement('a-entity');
     menuEntity.setAttribute('id', 'f1-menu');
     menuEntity.setAttribute('position', '0 1.25 -1.65');
     sceneEl.appendChild(menuEntity);
 
-    // --- Texture dynamique générée via Canvas 2D ---
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
@@ -105,7 +92,100 @@ export function initF1Menu({ sceneEl }) {
     });
     menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
 
-    // --- Image de fond F1 (optionnelle, affichée à faible opacité) ---
+    // --- Badge 3D de chargement ("LOADING..." + barre segmentée dynamique) ---
+    const loadingEl = document.createElement('a-entity');
+    loadingEl.setAttribute('id', 'f1-loading-badge');
+    loadingEl.setAttribute('visible', 'false');
+    loadingEl.setAttribute('look-at', '[camera]');
+
+    const loadCanvas = document.createElement('canvas');
+    loadCanvas.width = 512;
+    loadCanvas.height = 160;
+    const lCtx = loadCanvas.getContext('2d');
+    const loadTexture = new THREE.CanvasTexture(loadCanvas);
+
+    loadingEl.setObject3D(
+        'mesh',
+        new THREE.Mesh(
+            new THREE.PlaneGeometry(0.62, 0.20),
+            new THREE.MeshBasicMaterial({ map: loadTexture, transparent: true, depthWrite: false })
+        )
+    );
+    sceneEl.appendChild(loadingEl);
+
+    let loadingTimer = null;
+    let loadingFilledCount = 0;
+    const LOADING_SEGMENTS = 16;
+
+    function drawLoadingBadge(label, filledCount) {
+        lCtx.clearRect(0, 0, 512, 160);
+
+        // Cadre biseauté style HUD
+        drawChamferedRect(lCtx, 6, 6, 500, 148, 18);
+        lCtx.fillStyle = UI_THEME.bgDark;
+        lCtx.fill();
+        lCtx.strokeStyle = UI_THEME.baseColor;
+        lCtx.lineWidth = 4;
+        lCtx.stroke();
+
+        // Texte "LOADING <MODÈLE>..." au-dessus de la barre
+        lCtx.fillStyle = UI_THEME.text;
+        lCtx.font = `700 28px ${UI_FONT}`;
+        lCtx.textAlign = 'center';
+        lCtx.textBaseline = 'middle';
+        lCtx.fillText(`LOADING ${label.toUpperCase()}...`, 256, 48);
+
+        // Barre segmentée (petits rectangles arrondis pleins / vides)
+        const segW = 20;
+        const segH = 38;
+        const gap = 7;
+        const totalW = LOADING_SEGMENTS * segW + (LOADING_SEGMENTS - 1) * gap;
+        const startX = (512 - totalW) / 2;
+        const startY = 86;
+
+        for (let i = 0; i < LOADING_SEGMENTS; i++) {
+            const x = startX + i * (segW + gap);
+            lCtx.beginPath();
+            lCtx.roundRect(x, startY, segW, segH, 5);
+            if (i < filledCount) {
+                lCtx.fillStyle = UI_THEME.text;
+                lCtx.fill();
+            } else {
+                lCtx.strokeStyle = UI_THEME.text;
+                lCtx.lineWidth = 2.5;
+                lCtx.stroke();
+            }
+        }
+
+        loadTexture.needsUpdate = true;
+    }
+
+    function showLoadingBadge(label, position) {
+        if (loadingTimer) clearInterval(loadingTimer);
+        loadingFilledCount = 2;
+        drawLoadingBadge(label, loadingFilledCount);
+
+        if (position) {
+            loadingEl.object3D.position.set(position.x, position.y + 0.18, position.z);
+        }
+        loadingEl.setAttribute('visible', 'true');
+
+        // Remplissage progressif léger (toutes les 180 ms) jusqu'à ce que le modèle soit prêt
+        loadingTimer = setInterval(() => {
+            loadingFilledCount = loadingFilledCount >= LOADING_SEGMENTS ? 2 : loadingFilledCount + 1;
+            drawLoadingBadge(label, loadingFilledCount);
+        }, 180);
+    }
+
+    function hideLoadingBadge() {
+        if (loadingTimer) {
+            clearInterval(loadingTimer);
+            loadingTimer = null;
+        }
+        loadingEl.setAttribute('visible', 'false');
+    }
+
+    // --- Image de fond F1 ---
     let bgImage = null;
     const bgLoader = new Image();
     bgLoader.onload = () => {
@@ -114,11 +194,10 @@ export function initF1Menu({ sceneEl }) {
     };
     bgLoader.src = '../f1/assets/bg_f1.jpg';
 
-    // --- Modules enfants (Q&A, réponse détaillée, carrousel 3D) ---
+    // --- Modules enfants ---
     const f1AnswerCard = initF1AnswerCard({ sceneEl });
     let f1QuestionCards = null;
 
-    // Chargement des 10 questions/réponses depuis data/question_reponse.json
     fetch('../f1/data/question_reponse.json')
         .then((res) => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -130,7 +209,6 @@ export function initF1Menu({ sceneEl }) {
                 body: item.q,
                 answer: item.r
             }));
-
             f1QuestionCards = initF1QuestionCards({
                 sceneEl,
                 cards,
@@ -141,7 +219,6 @@ export function initF1Menu({ sceneEl }) {
         })
         .catch((err) => {
             console.error('Erreur chargement Q&A F1 :', err);
-            // Fallback sur les cartes par défaut si le JSON ne répond pas
             f1QuestionCards = initF1QuestionCards({
                 sceneEl,
                 onSeeAnswer: ({ card }) => {
@@ -150,22 +227,19 @@ export function initF1Menu({ sceneEl }) {
             });
         });
 
-    // --- Cache des modèles 3D et liste des zones cliquables ---
+    // --- Cache des modèles 3D et état interne ---
     const modelCache = {};
     const hitZones = [];
 
-    // --- État interne de l'interface ---
-    let activeTab = null;        // 'qa' | 'models' | null
-    let isExploded = false;      // Vue éclatée active ou non
-    let isAutoRotating = true;   // Rotation automatique du modèle 3D
+    let activeTab = null;            // 'qa' | 'models' | null
+    let isExploded = false;          // Vue éclatée active ou non
+    let isAutoRotating = true;       // Rotation automatique
+    let currentModelGlb = 'f1.glb';  // Modèle actif ('f1.glb' = seul compatible Explode View)
 
     // =========================================================================
-    // 3. Helpers de raycasting et de placement du modèle 3D
+    // 3. Helpers de raycasting, normalisation et placement du modèle 3D
     // =========================================================================
 
-    /**
-     * Force les pointeurs VR (manettes et hand tracking) à rafraîchir les objets cliquables.
-     */
     function refreshRaycasters() {
         ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
             const h = document.getElementById(id);
@@ -175,9 +249,6 @@ export function initF1Menu({ sceneEl }) {
         });
     }
 
-    /**
-     * Active ou désactive les hit zones du menu principal.
-     */
     function setHitZonesActive(active) {
         hitZones.forEach((hz) => {
             if (active) hz.classList.add('cliquable');
@@ -186,15 +257,10 @@ export function initF1Menu({ sceneEl }) {
         refreshRaycasters();
     }
 
-    /**
-     * Normalise automatiquement la taille d'un modèle 3D (longueur cible en mètres)
-     * et le centre dans son entité A-Frame.
-     */
     function normalizeModelScale(el, targetLength = 1.15) {
         const mesh = el.getObject3D('mesh');
         if (!mesh) return;
 
-        // Réinitialise pour mesurer la vraie taille brute
         el.object3D.scale.set(1, 1, 1);
         el.object3D.position.set(0, 0, 0);
         el.object3D.updateMatrixWorld(true);
@@ -210,8 +276,6 @@ export function initF1Menu({ sceneEl }) {
 
         const scaleFactor = targetLength / maxDim;
         el.object3D.scale.setScalar(scaleFactor);
-
-        // Recentre horizontalement et place le bas du véhicule au niveau de la racine
         el.object3D.position.set(
             -center.x * scaleFactor,
             -box.min.y * scaleFactor,
@@ -219,67 +283,96 @@ export function initF1Menu({ sceneEl }) {
         );
     }
 
-    /**
-     * Affiche le modèle 3D sélectionné (avec mise en cache) et le place devant la caméra.
-     */
+    function computeTargetPosition() {
+        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
+        if (!cam || !cam.object3D) return null;
+
+        const camPos = new window.THREE.Vector3();
+        const camDir = new window.THREE.Vector3();
+        cam.object3D.getWorldPosition(camPos);
+        cam.object3D.getWorldDirection(camDir);
+        camDir.negate();
+        camDir.y = 0;
+        camDir.normalize();
+
+        const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
+        targetPos.y = Math.max(0.6, camPos.y - 0.35);
+        return targetPos;
+    }
+
     function placeModelInFront(model) {
         const root = document.getElementById('f1-root');
         const defaultModelEl = document.getElementById('f1-assemblee');
         if (!root || !defaultModelEl) return;
 
-        // Met le modèle par défaut en cache sous sa clé fichier ('f1.glb') au premier appel
         if (!modelCache['f1.glb']) {
             modelCache['f1.glb'] = defaultModelEl;
         }
 
-        // Bascule vers le modèle demandé (création si absent du cache)
-        if (model && model.glb) {
-            Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
+        const requestedGlb = (model && model.glb) ? model.glb : 'f1.glb';
+        const isBaseModel = requestedGlb === 'f1.glb';
 
-            if (!modelCache[model.glb]) {
-                const newEl = document.createElement('a-entity');
-                newEl.setAttribute('gltf-model', `../f1/assets/${model.glb}`);
-
-                const baseRot = defaultModelEl.getAttribute('rotation');
-                if (baseRot) {
-                    newEl.setAttribute('rotation', `${baseRot.x} ${baseRot.y} ${baseRot.z}`);
-                }
-
-                newEl.addEventListener('model-loaded', () => {
-                    normalizeModelScale(newEl, 1.15); // Taille optimale : 1.15 m de long
-                    console.log('✅ Modèle chargé & normalisé :', model.glb);
-                });
-                newEl.addEventListener('model-error', (e) => {
-                    console.error('❌ Erreur chargement :', model.glb, e.detail);
-                });
-
-                root.appendChild(newEl);
-                modelCache[model.glb] = newEl;
+        // Si on quitte le modèle de base alors que la vue éclatée était ouverte, on la referme
+        if (!isBaseModel && isExploded) {
+            isExploded = false;
+            if (typeof window.setVueEclatee === 'function') {
+                window.setVueEclatee(false);
             }
-            modelCache[model.glb].setAttribute('visible', 'true');
         }
 
-        // Place le conteneur F1 à 1.1 m devant la caméra (à hauteur confortable)
-        const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
-        if (cam && cam.object3D) {
-            const camPos = new window.THREE.Vector3();
-            const camDir = new window.THREE.Vector3();
-            cam.object3D.getWorldPosition(camPos);
-            cam.object3D.getWorldDirection(camDir);
-            camDir.negate();
-            camDir.y = 0;
-            camDir.normalize();
+        currentModelGlb = requestedGlb;
 
-            const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
-            targetPos.y = Math.max(0.6, camPos.y - 0.35);
+        const targetPos = computeTargetPosition();
+        if (targetPos) {
             root.object3D.position.copy(targetPos);
         }
 
-        root.setAttribute('visible', 'true');
-        refreshRaycasters();
+        // Cache tous les modèles déjà en mémoire
+        Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
+
+        // Si déjà en cache : affichage instantané sans loading
+        if (modelCache[requestedGlb]) {
+            hideLoadingBadge();
+            modelCache[requestedGlb].setAttribute('visible', 'true');
+            root.setAttribute('visible', 'true');
+            render();
+            refreshRaycasters();
+            return;
+        }
+
+        // Nouveau modèle : affiche le badge "LOADING..." puis lance le chargement après une frame
+        showLoadingBadge((model && model.name) || '3D MODEL', targetPos);
+        render();
+
+        setTimeout(() => {
+            const newEl = document.createElement('a-entity');
+            newEl.setAttribute('gltf-model', `../f1/assets/${requestedGlb}`);
+
+            const baseRot = defaultModelEl.getAttribute('rotation');
+            if (baseRot) {
+                newEl.setAttribute('rotation', `${baseRot.x} ${baseRot.y} ${baseRot.z}`);
+            }
+
+            newEl.addEventListener('model-loaded', () => {
+                normalizeModelScale(newEl, 1.15);
+                newEl.setAttribute('visible', 'true');
+                root.setAttribute('visible', 'true');
+                hideLoadingBadge();
+                refreshRaycasters();
+                console.log('✅ Modèle chargé & normalisé :', requestedGlb);
+            });
+
+            newEl.addEventListener('model-error', (e) => {
+                hideLoadingBadge();
+                console.error('❌ Erreur chargement :', requestedGlb, e.detail);
+            });
+
+            newEl.setAttribute('visible', 'false');
+            root.appendChild(newEl);
+            modelCache[requestedGlb] = newEl;
+        }, 40);
     }
 
-    // --- Initialisation du carrousel de modèles 3D ---
     const otherF1Model = initOtherF1Model({
         sceneEl,
         onSelectModel: (model) => {
@@ -291,10 +384,9 @@ export function initF1Menu({ sceneEl }) {
     });
 
     // =========================================================================
-    // 4. Définition des cartes du menu (coordonnées Canvas 2D)
+    // 4. Définition des cartes du menu
     // =========================================================================
 
-    // 2 grandes cartes principales à gauche
     const mainCards = [
         {
             id: 'qa',
@@ -312,7 +404,6 @@ export function initF1Menu({ sceneEl }) {
         }
     ];
 
-    // 4 sous-modes empilés à droite
     const subCards = [
         {
             id: 'explode',
@@ -346,9 +437,9 @@ export function initF1Menu({ sceneEl }) {
 
     function render() {
         const font = UI_FONT;
+        const canExplode = currentModelGlb === 'f1.glb';
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // --- Fond sombre semi-transparent + image F1 discrète ---
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
         ctx.fillStyle = UI_THEME.bgDark;
         ctx.fill();
@@ -362,25 +453,21 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         }
 
-        // Lueur radiale subtile
         const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
         glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // --- Cadre principal HUD biseauté ---
         drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        // Barres d'accent horizontales (haut & bas)
         ctx.fillStyle = UI_THEME.baseColor;
         ctx.fillRect(140, 17, 180, 6);
         ctx.fillRect(140, CANVAS_H - 23, 180, 6);
 
-        // --- En-tête gauche : MODE SELECT ---
         ctx.fillStyle = UI_THEME.text;
         ctx.font = `800 58px ${font}`;
         ctx.textAlign = 'left';
@@ -397,7 +484,6 @@ export function initF1Menu({ sceneEl }) {
         ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
         ctx.restore();
 
-        // --- 2 grandes cartes à gauche ---
         mainCards.forEach((c) => {
             const isActive = activeTab === c.id;
 
@@ -408,7 +494,6 @@ export function initF1Menu({ sceneEl }) {
             ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
-            // Ligne d'accent en haut à gauche
             ctx.fillStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
             ctx.fillRect(c.x + 34, c.y - 3, 150, 5);
 
@@ -429,17 +514,20 @@ export function initF1Menu({ sceneEl }) {
             ctx.restore();
         });
 
-        // --- 4 sous-modes empilés à droite ---
         subCards.forEach((c) => {
             let isActive = false;
             let title = c.title;
+            const isDisabled = c.id === 'explode' && !canExplode;
 
             if (c.id === 'explode') {
-                isActive = isExploded;
-                title = isExploded ? 'ASSEMBLE' : 'EXPLODE VIEW';
+                isActive = isExploded && canExplode;
+                title = isActive ? 'ASSEMBLE' : 'EXPLODE VIEW';
             } else if (c.id === 'rotate') {
                 isActive = isAutoRotating;
             }
+
+            ctx.save();
+            if (isDisabled) ctx.globalAlpha = 0.35;
 
             drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
             ctx.fillStyle = isActive ? UI_THEME.ultraLight : UI_THEME.bgDark;
@@ -448,30 +536,28 @@ export function initF1Menu({ sceneEl }) {
             ctx.lineWidth = isActive ? 3.5 : 2;
             ctx.stroke();
 
-            // Petit onglet "SELECT SUB MODE" en haut à gauche
-            ctx.fillStyle = UI_THEME.baseColor;
+            ctx.fillStyle = isDisabled ? UI_THEME.light : UI_THEME.baseColor;
             ctx.fillRect(c.x + 18, c.y - 3, 138, 5);
             ctx.fillStyle = UI_THEME.light;
             ctx.font = `700 13px ${font}`;
             ctx.textAlign = 'left';
-            ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
+            ctx.fillText(isDisabled ? 'BASE MODEL ONLY' : 'SELECT SUB MODE', c.x + 24, c.y + 24);
 
-            // Titre dégagé à gauche
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `800 25px ${font}`;
             ctx.textAlign = 'left';
             ctx.fillText(title, c.x + 24, c.y + 78);
 
-            // Description à droite
             ctx.save();
-            ctx.globalAlpha = 0.88;
+            ctx.globalAlpha = isDisabled ? 0.65 : 0.88;
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `400 15px ${font}`;
             wrapText(ctx, c.desc, c.x + 236, c.y + 58, c.w - 256, 21);
             ctx.restore();
+
+            ctx.restore();
         });
 
-        // --- Bandeau vertical latéral droit : FORMULA 1 ARCHIVE ---
         ctx.save();
         drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
         ctx.fillStyle = UI_THEME.ultraLight;
@@ -510,7 +596,6 @@ export function initF1Menu({ sceneEl }) {
         setHitZonesActive(false);
     }
 
-    // Zones cliquables des 2 grandes cartes
     mainCards.forEach((c) => {
         const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
@@ -531,13 +616,13 @@ export function initF1Menu({ sceneEl }) {
         hitZones.push(hz);
     });
 
-    // Zones cliquables des 4 sous-modes de droite
     subCards.forEach((c) => {
         const hz = createHitZone(menuEntity, {
             x: c.x, y: c.y, w: c.w, h: c.h,
             canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
             onClick: () => {
                 if (c.id === 'explode') {
+                    if (currentModelGlb !== 'f1.glb') return;
                     isExploded = !isExploded;
                     if (typeof window.setVueEclatee === 'function') {
                         window.setVueEclatee(isExploded);
@@ -564,7 +649,6 @@ export function initF1Menu({ sceneEl }) {
         hitZones.push(hz);
     });
 
-    // Premier rendu + re-rendu dès que la police est chargée
     render();
     onFontReady(() => render());
 
