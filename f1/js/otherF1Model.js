@@ -15,12 +15,14 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
 
     // --- Catalogue des modèles 3D ---
     const models = [
-        { id: 'cadillac', name: 'Cadillac', glb: 'cadillac.glb', thumb: '../f1/assets/cadillac.png', status: 'READY' },
-        { id: 'alpine_a521', name: 'Alpine A521', glb: 'generico.glb', thumb: '../f1/assets/generico.png', status: 'READY' },
-        { id: 'lotus', name: 'Lotus', glb: 'lotus.glb', thumb: '../f1/assets/lotus.png', status: 'READY' },
-        { id: 'mclaren', name: 'McLaren', glb: 'mclaren.glb', thumb: '../f1/assets/mclaren.png', status: 'READY' },
-        { id: 'mclaren2', name: 'McLaren #2', glb: 'mclaren2.glb', thumb: '../f1/assets/mclaren2.jpg', status: 'READY' }
+        { id: 'f1_default', name: 'F1 Concept', glb: 'f1.glb', thumb: '', status: 'READY', author: 'Auteur F1 Concept' },
+        { id: 'cadillac', name: 'Cadillac', glb: 'cadillac.glb', thumb: '../f1/assets/cadillac.png', status: 'READY', author: 'Auteur Cadillac' },
+        { id: 'alpine_a521', name: 'Alpine A521', glb: 'generico.glb', thumb: '../f1/assets/generico.png', status: 'READY', author: 'Auteur Alpine' },
+        { id: 'lotus', name: 'Lotus', glb: 'lotus.glb', thumb: '../f1/assets/lotus.png', status: 'READY', author: 'Auteur Lotus' },
+        { id: 'mclaren', name: 'McLaren', glb: 'mclaren.glb', thumb: '../f1/assets/mclaren.png', status: 'READY', author: 'Auteur McLaren' },
+        { id: 'mclaren2', name: 'McLaren #2', glb: 'mclaren2.glb', thumb: '../f1/assets/mclaren2.jpg', status: 'READY', author: 'Auteur McLaren #2' }
     ];
+
 
     // --- État de défilement et d'animation ---
     let targetIndex = 0;       // Index cible de la 1re carte visible (entier)

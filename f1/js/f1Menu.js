@@ -187,6 +187,39 @@ export function initF1Menu({ sceneEl }) {
     }
 
     /**
+     * Normalise automatiquement la taille d'un modèle 3D (longueur cible en mètres)
+     * et le centre dans son entité A-Frame.
+     */
+    function normalizeModelScale(el, targetLength = 1.15) {
+        const mesh = el.getObject3D('mesh');
+        if (!mesh) return;
+
+        // Réinitialise pour mesurer la vraie taille brute
+        el.object3D.scale.set(1, 1, 1);
+        el.object3D.position.set(0, 0, 0);
+        el.object3D.updateMatrixWorld(true);
+
+        const box = new window.THREE.Box3().setFromObject(mesh);
+        const size = new window.THREE.Vector3();
+        const center = new window.THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z);
+        if (maxDim <= 0) return;
+
+        const scaleFactor = targetLength / maxDim;
+        el.object3D.scale.setScalar(scaleFactor);
+
+        // Recentre horizontalement et place le bas du véhicule au niveau de la racine
+        el.object3D.position.set(
+            -center.x * scaleFactor,
+            -box.min.y * scaleFactor,
+            -center.z * scaleFactor
+        );
+    }
+
+    /**
      * Affiche le modèle 3D sélectionné (avec mise en cache) et le place devant la caméra.
      */
     function placeModelInFront(model) {
@@ -194,10 +227,9 @@ export function initF1Menu({ sceneEl }) {
         const defaultModelEl = document.getElementById('f1-assemblee');
         if (!root || !defaultModelEl) return;
 
-        // Met le modèle par défaut en cache au premier appel
-        const defaultSrc = defaultModelEl.getAttribute('gltf-model');
-        if (defaultSrc && !modelCache[defaultSrc]) {
-            modelCache[defaultSrc] = defaultModelEl;
+        // Met le modèle par défaut en cache sous sa clé fichier ('f1.glb') au premier appel
+        if (!modelCache['f1.glb']) {
+            modelCache['f1.glb'] = defaultModelEl;
         }
 
         // Bascule vers le modèle demandé (création si absent du cache)
@@ -208,20 +240,14 @@ export function initF1Menu({ sceneEl }) {
                 const newEl = document.createElement('a-entity');
                 newEl.setAttribute('gltf-model', `../f1/assets/${model.glb}`);
 
-                const baseScale = defaultModelEl.getAttribute('scale');
-                if (baseScale) {
-                    newEl.setAttribute('scale', `${baseScale.x} ${baseScale.y} ${baseScale.z}`);
-                } else {
-                    newEl.setAttribute('scale', '1 1 1');
-                }
-
                 const baseRot = defaultModelEl.getAttribute('rotation');
                 if (baseRot) {
                     newEl.setAttribute('rotation', `${baseRot.x} ${baseRot.y} ${baseRot.z}`);
                 }
 
                 newEl.addEventListener('model-loaded', () => {
-                    console.log('✅ Modèle chargé :', model.glb);
+                    normalizeModelScale(newEl, 1.15); // Taille optimale : 1.15 m de long
+                    console.log('✅ Modèle chargé & normalisé :', model.glb);
                 });
                 newEl.addEventListener('model-error', (e) => {
                     console.error('❌ Erreur chargement :', model.glb, e.detail);
