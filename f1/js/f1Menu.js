@@ -2,7 +2,7 @@
 // Centralise la navigation entre le Q&A (f1QuestionCards / f1AnswerCard),
 // le carrousel de modèles 3D (otherF1Model) et les commandes de vue (explode, reset, rotate, home).
 
-import { initOtherF1Model } from './otherF1Model.js';
+import { initOtherF1Model } from './otherF1Model.js?v=2';
 import { initF1QuestionCards } from './f1QuestionCards.js';
 import { initF1AnswerCard } from './f1AnswerCard.js';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
@@ -207,7 +207,8 @@ export function initF1Menu({ sceneEl }) {
 
             if (!modelCache[model.glb]) {
                 const newEl = document.createElement('a-entity');
-                newEl.setAttribute('gltf-model', model.glb);
+                // newEl.setAttribute('gltf-model', model.glb);
+                newEl.setAttribute('gltf-model', `../f1/assets/${model.glb}`);
                 const baseScale = defaultModelEl.getAttribute('scale');
                 const baseRot = defaultModelEl.getAttribute('rotation');
                 if (baseScale) newEl.setAttribute('scale', baseScale);

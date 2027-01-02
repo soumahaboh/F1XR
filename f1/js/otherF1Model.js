@@ -13,14 +13,13 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
     const H = 560;
     const VISIBLE_COUNT = 3;
 
-    // --- Catalogue des modèles 3D (copie-colle une ligne pour en ajouter un nouveau) ---
+    // --- Catalogue des modèles 3D ---
     const models = [
-        { id: 'f1_1', name: 'F1 Concept', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
-        { id: 'amr23', name: 'AMR23', glb: 'amr23.glb', thumb: '../f1/assets/amr23.png', status: 'READY' },
-        { id: 'f1_3', name: 'F1 #3', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
-        { id: 'f1_4', name: 'F1 #4', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
-        { id: 'f1_5', name: 'F1 #5', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' },
-        { id: 'f1_6', name: 'F1 #6', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY' }
+        { id: 'cadillac', name: 'Cadillac', glb: 'cadillac.glb', thumb: '../f1/assets/cadillac.png', status: 'READY' },
+        { id: 'alpine_a521', name: 'Alpine A521', glb: 'generico.glb', thumb: '../f1/assets/generico.png', status: 'READY' },
+        { id: 'lotus', name: 'Lotus', glb: 'lotus.glb', thumb: '../f1/assets/lotus.png', status: 'READY' },
+        { id: 'mclaren', name: 'McLaren', glb: 'mclaren.glb', thumb: '../f1/assets/mclaren.png', status: 'READY' },
+        { id: 'mclaren2', name: 'McLaren #2', glb: 'mclaren2.glb', thumb: '../f1/assets/mclaren2.jpg', status: 'READY' }
     ];
 
     // --- État de défilement et d'animation ---
