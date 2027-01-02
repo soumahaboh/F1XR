@@ -1,174 +1,91 @@
-// js/f1Menu.js — Menu principal "MODE SELECT" (HUD sci-fi, fond transparent)
-// Centralise la navigation entre le Q&A (f1QuestionCards / f1AnswerCard),
-// le carrousel de modèles 3D (otherF1Model) et les commandes de vue (explode, reset, rotate, home).
+// js/otherF1Model.js — Carrousel horizontal de sélection des modèles 3D F1 avec glissement fluide (420 ms)
+// Utilise UI_THEME (3 niveaux + bgPopup) avec fond quadrillé style HUD et cartes teintées selon BASE_COLOR.
 
-import { initOtherF1Model } from './otherF1Model.js';
-import { initF1QuestionCards } from './f1QuestionCards.js';
-import { initF1AnswerCard } from './f1AnswerCard.js';
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
 import { UI_THEME } from '../../share/uiTheme.js';
 
-// =============================================================================
-// 1. Utilitaires de dessin Canvas 2D et de zones cliquables (hit zones)
-// =============================================================================
-
 /**
- * Trace un rectangle à coins biseautés (style HUD sci-fi).
+ * Initialise le panneau carrousel des modèles 3D F1 dans la scène A-Frame.
  */
-function drawChamferedRect(ctx, x, y, w, h, cut = 18) {
-    ctx.beginPath();
-    ctx.moveTo(x + cut, y);
-    ctx.lineTo(x + w - cut, y);
-    ctx.lineTo(x + w, y + cut);
-    ctx.lineTo(x + w, y + h - cut);
-    ctx.lineTo(x + w - cut, y + h);
-    ctx.lineTo(x + cut, y + h);
-    ctx.lineTo(x, y + h - cut);
-    ctx.lineTo(x, y + cut);
-    ctx.closePath();
-}
+export function initOtherF1Model({ sceneEl, onSelectModel }) {
+    // --- Dimensions du canvas 2D et nombre de cartes visibles en même temps ---
+    const W = 1280;
+    const H = 560;
+    const VISIBLE_COUNT = 3;
 
-/**
- * Découpe un texte sur plusieurs lignes pour qu'il reste dans maxWidth.
- */
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-    const words = text.split(' ');
-    let line = '';
-    let curY = y;
+    // --- Catalogue des modèles 3D ---
+    const models = [
+        { id: 'f1_default', name: 'Mercedes W16', glb: 'f1.glb', thumb: '../f1/assets/f1_base.png', status: 'READY', author: 'Auteur F1 Concept' },
+        { id: 'cadillac', name: 'Cadillac', glb: 'cadillac.glb', thumb: '../f1/assets/cadillac.png', status: 'READY', author: 'Auteur Cadillac' },
+        { id: 'alpine_a521', name: 'Alpine A521', glb: 'generico.glb', thumb: '../f1/assets/generico.png', status: 'READY', author: 'Auteur Alpine' },
+        { id: 'lotus', name: 'Lotus', glb: 'lotus.glb', thumb: '../f1/assets/lotus.png', status: 'READY', author: 'Auteur Lotus' },
+        { id: 'mclaren', name: 'McLaren', glb: 'mclaren.glb', thumb: '../f1/assets/mclaren.png', status: 'READY', author: 'Auteur McLaren' },
+        { id: 'mclaren2', name: 'McLaren #2', glb: 'mclaren2.glb', thumb: '../f1/assets/mclaren2.jpg', status: 'READY', author: 'Auteur McLaren #2' }
+    ];
 
-    for (let i = 0; i < words.length; i++) {
-        const testLine = line + words[i] + ' ';
-        if (ctx.measureText(testLine).width > maxWidth && i > 0) {
-            ctx.fillText(line.trim(), x, curY);
-            line = words[i] + ' ';
-            curY += lineHeight;
-        } else {
-            line = testLine;
+
+    // --- État de défilement et d'animation ---
+    let targetIndex = 0;       // Index cible de la 1re carte visible (entier)
+    let scrollOffset = 0;      // Position courante interpolée (décimale)
+    let animStartVal = 0;      // Position au départ de l'animation
+    let animStartTime = 0;     // Timestamp de départ (performance.now)
+    let animTimer = null;      // Identifiant du setInterval actif
+    const ANIM_DURATION = 420; // Durée du glissement en ms
+    let isOpen = false;        // Indique si le panneau est actuellement affiché
+    const maxStart = Math.max(0, models.length - VISIBLE_COUNT);
+
+    // --- Préchargement et mise en cache des images miniatures ---
+    const thumbCache = {};
+    models.forEach((m) => {
+        if (!thumbCache[m.thumb]) {
+            const img = new Image();
+            img.src = m.thumb;
+            img.onload = () => render();
+            thumbCache[m.thumb] = img;
         }
-    }
-    ctx.fillText(line.trim(), x, curY);
-}
+    });
 
-/**
- * Crée un plan A-Frame invisible superposé au canvas pour capter les clics VR / souris.
- */
-function createHitZone(parent, { x, y, w, h, canvasW = 1408, canvasH = 792, planeW = 1.92, planeH = 1.08, onClick }) {
-    const btn = document.createElement('a-plane');
-    // Conversion pixels (canvas 2D) -> mètres (espace 3D A-Frame)
-    const worldW = (w / canvasW) * planeW;
-    const worldH = (h / canvasH) * planeH;
-    const worldX = ((x + w / 2) / canvasW - 0.5) * planeW;
-    const worldY = (0.5 - (y + h / 2) / canvasH) * planeH;
-
-    btn.setAttribute('width', worldW);
-    btn.setAttribute('height', worldH);
-    btn.setAttribute('position', `${worldX} ${worldY} 0.008`);
-    btn.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false;');
-    btn.classList.add('cliquable');
-    btn.addEventListener('click', onClick);
-    parent.appendChild(btn);
-    return btn;
-}
-
-// =============================================================================
-// 2. Initialisation du menu F1
-// =============================================================================
-
-export function initF1Menu({ sceneEl }) {
-    if (!sceneEl) return null;
-
-    // --- Dimensions du canvas 2D et du panneau 3D ---
-    const CANVAS_W = 1408;
-    const CANVAS_H = 792;
-    const PLANE_W = 1.92;
-    const PLANE_H = 1.08;
-
-    // --- Entité A-Frame principale du menu ---
-    const menuEntity = document.createElement('a-entity');
-    menuEntity.setAttribute('id', 'f1-menu');
-    menuEntity.setAttribute('position', '0 1.25 -1.65');
-    sceneEl.appendChild(menuEntity);
-
-    // --- Texture dynamique générée via Canvas 2D ---
+    // --- Canvas 2D et texture dynamique Three.js ---
     const canvas = document.createElement('canvas');
-    canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const texture = new THREE.CanvasTexture(canvas);
+
+    const texture = new window.THREE.CanvasTexture(canvas);
     texture.anisotropy = 8;
 
-    const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H);
-    const mat = new THREE.MeshBasicMaterial({
-        map: texture,
+    // --- Plan A-Frame portant la texture du carrousel ---
+    const panel = document.createElement('a-plane');
+    panel.setAttribute('id', 'other-f1-model');
+    panel.setAttribute('width', '1.50');
+    panel.setAttribute('height', '0.66');
+    panel.setAttribute('position', '0 1.25 -0.95');
+    panel.setAttribute('visible', 'false');
+    panel.setAttribute('material', {
+        shader: 'flat',
         transparent: true,
-        depthWrite: false
+        opacity: 1,
+        depthTest: false,  // Reste lisible devant les autres panneaux
+        depthWrite: false,
+        side: 'double'
     });
-    menuEntity.setObject3D('mesh', new THREE.Mesh(geo, mat));
+    sceneEl.appendChild(panel);
 
-    // --- Image de fond F1 (optionnelle, affichée à faible opacité) ---
-    let bgImage = null;
-    const bgLoader = new Image();
-    bgLoader.onload = () => {
-        bgImage = bgLoader;
-        render();
-    };
-    bgLoader.src = '../f1/assets/bg_f1.jpg';
-
-    // --- Modules enfants (Q&A, réponse détaillée, carrousel 3D) ---
-    const f1AnswerCard = initF1AnswerCard({ sceneEl });
-    let f1QuestionCards = null;
-
-    // Chargement des 10 questions/réponses depuis data/f1.json
-    // Chargement des 10 questions/réponses depuis data/question_reponse.json
-    fetch('../f1/data/question_reponse.json')
-        .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.json();
-        })
-        .then((data) => {
-            const cards = (data.qa || []).map((item, i) => ({
-                title: String(i + 1).padStart(2, '0'),
-                body: item.q,
-                answer: item.r
-            }));
-
-            f1QuestionCards = initF1QuestionCards({
-                sceneEl,
-                cards,
-                onSeeAnswer: ({ card }) => {
-                    if (f1AnswerCard) f1AnswerCard.open(card);
-                }
-            });
-        })
-        .catch((err) => {
-            console.error('Erreur chargement Q&A F1 :', err);
-            // Fallback sur les cartes par défaut si le JSON ne répond pas
-            f1QuestionCards = initF1QuestionCards({
-                sceneEl,
-                onSeeAnswer: ({ card }) => {
-                    if (f1AnswerCard) f1AnswerCard.open(card);
-                }
-            });
-        });
-
-    // --- Cache des modèles 3D et liste des zones cliquables ---
-    const modelCache = {};
-    const hitZones = [];
-
-    // --- État interne de l'interface ---
-    let activeTab = null;        // 'qa' | 'models' | null
-    let isExploded = false;      // Vue éclatée active ou non
-    let isAutoRotating = true;   // Rotation automatique du modèle 3D
-
-    // =========================================================================
-    // 3. Helpers de raycasting et de placement du modèle 3D
-    // =========================================================================
+    // Applique la texture canvas au mesh Three.js une fois l'entité chargée
+    panel.addEventListener('loaded', () => {
+        const mesh = panel.getObject3D('mesh');
+        if (mesh) {
+            mesh.material.map = texture;
+            mesh.material.needsUpdate = true;
+            mesh.renderOrder = 20; // Priorité d'affichage au premier plan
+        }
+    });
 
     /**
-     * Force les pointeurs VR (manettes et hand tracking) à rafraîchir les objets cliquables.
+     * Force les contrôleurs VR à recalculer la liste des objets cliquables.
      */
     function refreshRaycasters() {
-        ['hand-right', 'hand-left', 'hand-right-tracking', 'hand-left-tracking'].forEach((id) => {
+        ['hand-right', 'hand-left'].forEach((id) => {
             const h = document.getElementById(id);
             if (h && h.components && h.components.raycaster) {
                 h.components.raycaster.refreshObjects();
@@ -177,48 +94,280 @@ export function initF1Menu({ sceneEl }) {
     }
 
     /**
-     * Active ou désactive les hit zones du menu principal.
+     * Trace un rectangle à coins coupés / biseautés sur le canvas 2D.
      */
-    function setHitZonesActive(active) {
-        hitZones.forEach((hz) => {
-            if (active) hz.classList.add('cliquable');
-            else hz.classList.remove('cliquable');
-        });
-        refreshRaycasters();
+    function drawChamferRect(x, y, w, h, c = 14) {
+        ctx.beginPath();
+        ctx.moveTo(x + c, y);
+        ctx.lineTo(x + w - c, y);
+        ctx.lineTo(x + w, y + c);
+        ctx.lineTo(x + w, y + h - c);
+        ctx.lineTo(x + w - c, y + h);
+        ctx.lineTo(x + c, y + h);
+        ctx.lineTo(x, y + h - c);
+        ctx.lineTo(x, y + c);
+        ctx.closePath();
     }
 
     /**
-     * Affiche le modèle 3D sélectionné (avec mise en cache) et le place devant la caméra.
+     * Anime le défilement horizontal des cartes vers targetIndex (courbe ease-out cubic).
      */
-    function placeModelInFront(model) {
-        const root = document.getElementById('f1-root');
-        const defaultModelEl = document.getElementById('f1-assemblee');
-        if (!root || !defaultModelEl) return;
-
-        // Met le modèle par défaut en cache au premier appel
-        const defaultSrc = defaultModelEl.getAttribute('gltf-model');
-        if (defaultSrc && !modelCache[defaultSrc]) {
-            modelCache[defaultSrc] = defaultModelEl;
+    function startAnimation() {
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
         }
 
-        // Bascule vers le modèle demandé (création si absent du cache)
-        if (model && model.glb) {
-            Object.values(modelCache).forEach((el) => el.setAttribute('visible', 'false'));
+        animStartVal = scrollOffset;
+        animStartTime = performance.now();
 
-            if (!modelCache[model.glb]) {
-                const newEl = document.createElement('a-entity');
-                newEl.setAttribute('gltf-model', model.glb);
-                const baseScale = defaultModelEl.getAttribute('scale');
-                const baseRot = defaultModelEl.getAttribute('rotation');
-                if (baseScale) newEl.setAttribute('scale', baseScale);
-                if (baseRot) newEl.setAttribute('rotation', baseRot);
-                root.appendChild(newEl);
-                modelCache[model.glb] = newEl;
+        animTimer = setInterval(() => {
+            const elapsed = performance.now() - animStartTime;
+            const t = Math.min(1, elapsed / ANIM_DURATION);
+            const eased = 1 - Math.pow(1 - t, 3); // Décélération douce à la fin
+
+            scrollOffset = animStartVal + (targetIndex - animStartVal) * eased;
+            render();
+
+            if (t >= 1) {
+                scrollOffset = targetIndex;
+                render();
+                clearInterval(animTimer);
+                animTimer = null;
             }
-            modelCache[model.glb].setAttribute('visible', 'true');
-        }
+        }, 16); // ~60 FPS, compatible WebXR/VR
+    }
 
-        // Place le conteneur F1 à 1.1 m devant la caméra (à hauteur confortable)
+    // Liste dynamique des zones cliquables (reconstruite à chaque render)
+    let hitZones = [];
+
+    /**
+     * Redessine l'intégralité du carrousel sur le canvas 2D.
+     */
+    function render() {
+        hitZones = [];
+        const font = UI_FONT;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Fond principal sombre teinté (UI_THEME.bgPopup) + grille technique identique à f1AnswerCard
+        ctx.save();
+        drawChamferRect(4, 4, W - 8, H - 8, 22);
+        ctx.fillStyle = UI_THEME.bgPopup;
+        ctx.fill();
+        ctx.clip(); // Découpe la grille à l'intérieur du cadre biseauté
+
+        // Grille technique de fond (allégée pour laisser ressortir les F1)
+        ctx.save();
+        ctx.globalAlpha = 0.25; // <-- 0.2 encore plus discret, 0 pour retirer complètement
+        ctx.strokeStyle = UI_THEME.ultraLight;
+        ctx.lineWidth = 1.5;
+        const stepGrid = 44;
+        for (let gx = 4; gx < W - 4; gx += stepGrid) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 4);
+            ctx.lineTo(gx, H - 4);
+            ctx.stroke();
+        }
+        for (let gy = 4; gy < H - 4; gy += stepGrid) {
+            ctx.beginPath();
+            ctx.moveTo(4, gy);
+            ctx.lineTo(W - 4, gy);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // Lueur radiale centrale discrète
+        const glow = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.55);
+        glow.addColorStop(0, UI_THEME.ultraLight);
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(4, 4, W - 8, H - 8);
+        ctx.restore();
+
+        // Contour extérieur principal
+        drawChamferRect(4, 4, W - 8, H - 8, 22);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = UI_THEME.baseColor;
+        ctx.stroke();
+
+        // 2. Titre principal en blanc
+        ctx.fillStyle = UI_THEME.text;
+        ctx.font = `700 32px ${font}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('3D MODELS', 44, 60);
+
+        // 3. Bouton Fermer (✕) en haut à droite
+        const closeBox = { x: W - 96, y: 24, w: 56, h: 48 };
+        drawChamferRect(closeBox.x, closeBox.y, closeBox.w, closeBox.h, 8);
+        ctx.fillStyle = UI_THEME.ultraLight;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = UI_THEME.baseColor;
+        ctx.stroke();
+        ctx.fillStyle = UI_THEME.text;
+        ctx.font = `700 26px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('✕', closeBox.x + closeBox.w / 2, closeBox.y + 33);
+        hitZones.push({ ...closeBox, action: 'close' });
+
+        // Ligne de séparation sous l'en-tête en blanc légèrement plus épais
+        ctx.beginPath();
+        ctx.moveTo(40, 88);
+        ctx.lineTo(W - 40, 88);
+        ctx.strokeStyle = UI_THEME.text;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // 4. Flèches de navigation gauche (‹) et droite (›)
+        const arrowW = 64;
+        const arrowH = 140;
+        const arrowY = 230;
+        const canPrev = targetIndex > 0;
+        const canNext = targetIndex < maxStart;
+
+        // Flèche gauche (‹)
+        const prevBox = { x: 24, y: arrowY, w: arrowW, h: arrowH };
+        drawChamferRect(prevBox.x, prevBox.y, prevBox.w, prevBox.h, 12);
+        ctx.fillStyle = canPrev ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = canPrev ? UI_THEME.baseColor : UI_THEME.ultraLight;
+        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = canPrev ? 1 : 0.35;
+        ctx.fillStyle = UI_THEME.text;
+        ctx.font = `900 42px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('‹', prevBox.x + prevBox.w / 2, prevBox.y + arrowH / 2 + 14);
+        ctx.restore();
+        if (canPrev) hitZones.push({ ...prevBox, action: 'prev' });
+
+        // Flèche droite (›)
+        const nextBox = { x: W - 24 - arrowW, y: arrowY, w: arrowW, h: arrowH };
+        drawChamferRect(nextBox.x, nextBox.y, nextBox.w, nextBox.h, 12);
+        ctx.fillStyle = canNext ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = canNext ? UI_THEME.baseColor : UI_THEME.ultraLight;
+        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = canNext ? 1 : 0.35;
+        ctx.fillStyle = UI_THEME.text;
+        ctx.font = `900 42px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('›', nextBox.x + nextBox.w / 2, nextBox.y + arrowH / 2 + 14);
+        ctx.restore();
+        if (canNext) hitZones.push({ ...nextBox, action: 'next' });
+
+        // 5. Zone de défilement découpée (clip) pour les cartes de modèles
+        const areaX = 112;
+        const areaW = W - areaX * 2;
+        const gap = 28;
+        const cardW = (areaW - gap * (VISIBLE_COUNT - 1)) / VISIBLE_COUNT;
+        const cardH = 340;
+        const cardY = 130;
+        const thumbH = 260;
+        const step = cardW + gap;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(areaX - 4, cardY - 6, areaW + 8, cardH + 12);
+        ctx.clip();
+
+        models.forEach((model, i) => {
+            const x = areaX + (i - scrollOffset) * step;
+            const y = cardY;
+
+            // Ignore les cartes complètement hors de la zone visible
+            if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
+
+            // Cadre de la carte transparent (contour uniquement, sans fond)
+            drawChamferRect(x, y, cardW, cardH, 16);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = UI_THEME.light;
+            ctx.stroke();
+
+
+
+
+            // Miniature du véhicule (ou nom en fallback si l'image n'est pas encore chargée)
+            const img = thumbCache[model.thumb];
+            if (img && img.complete && img.naturalWidth > 0) {
+                const pad = 14;
+                const maxW = cardW - pad * 2;
+                const maxH = thumbH - pad * 2;
+                const ratio = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+                const dw = img.naturalWidth * ratio;
+                const dh = img.naturalHeight * ratio;
+                ctx.drawImage(img, x + (cardW - dw) / 2, y + (thumbH - dh) / 2, dw, dh);
+            } else {
+                ctx.fillStyle = model.status === 'READY' ? UI_THEME.baseColor : UI_THEME.light;
+                ctx.font = `900 28px ${font}`;
+                ctx.textAlign = 'center';
+                ctx.fillText(model.name, x + cardW / 2, y + thumbH / 2 + 10);
+            }
+
+            // Nom du modèle en bas de la carte
+            ctx.fillStyle = UI_THEME.text;
+            ctx.font = `700 24px ${font}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(model.name, x + cardW / 2, y + cardH - 28);
+
+            // Zone cliquable limitée à la partie visible dans la fenêtre découpée
+            const hitX = Math.max(areaX, x);
+            const hitRight = Math.min(areaX + areaW, x + cardW);
+            if (hitRight > hitX) {
+                hitZones.push({ x: hitX, y, w: hitRight - hitX, h: cardH, action: 'select', model });
+            }
+        });
+
+        ctx.restore();
+
+        // 6. Indicateur de position en bas (ex: "1 - 3 / 6")
+        const endShown = Math.min(models.length, targetIndex + VISIBLE_COUNT);
+        ctx.save();
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = UI_THEME.text;
+        ctx.font = `600 18px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${targetIndex + 1} - ${endShown} / ${models.length}`, W / 2, H - 24);
+        ctx.restore();
+
+        texture.needsUpdate = true;
+    }
+
+    // --- Gestion des clics sur le plan via les coordonnées UV ---
+    panel.addEventListener('click', (evt) => {
+        if (!isOpen || !evt.detail?.intersection?.uv) return;
+        const uv = evt.detail.intersection.uv;
+        const px = uv.x * W;
+        const py = (1 - uv.y) * H;
+
+        for (const zone of hitZones) {
+            if (px >= zone.x && px <= zone.x + zone.w && py >= zone.y && py <= zone.y + zone.h) {
+                if (zone.action === 'close') {
+                    close();
+                } else if (zone.action === 'prev' && targetIndex > 0) {
+                    targetIndex--;
+                    startAnimation();
+                } else if (zone.action === 'next' && targetIndex < maxStart) {
+                    targetIndex++;
+                    startAnimation();
+                } else if (zone.action === 'select' && onSelectModel) {
+                    onSelectModel(zone.model);
+                }
+                break;
+            }
+        }
+    });
+
+    /**
+     * Ouvre le carrousel face à la caméra et active les interactions.
+     */
+    function open() {
+        isOpen = true;
+
         const cam = sceneEl.camera ? sceneEl.camera.el : document.querySelector('a-camera, [camera]');
         if (cam && cam.object3D) {
             const camPos = new window.THREE.Vector3();
@@ -229,307 +378,34 @@ export function initF1Menu({ sceneEl }) {
             camDir.y = 0;
             camDir.normalize();
 
-            const targetPos = camPos.clone().add(camDir.multiplyScalar(1.1));
-            targetPos.y = Math.max(0.6, camPos.y - 0.35);
-            root.object3D.position.copy(targetPos);
+            const targetPos = camPos.clone().add(camDir.multiplyScalar(0.95));
+            panel.object3D.position.copy(targetPos);
+            panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
         }
 
-        root.setAttribute('visible', 'true');
-        refreshRaycasters();
-    }
-
-    // --- Initialisation du carrousel de modèles 3D ---
-    const otherF1Model = initOtherF1Model({
-        sceneEl,
-        onSelectModel: (model) => {
-            if (otherF1Model) otherF1Model.close();
-            if (f1QuestionCards) f1QuestionCards.close();
-            if (f1AnswerCard) f1AnswerCard.close();
-            placeModelInFront(model);
-        }
-    });
-
-    // =========================================================================
-    // 4. Définition des cartes du menu (coordonnées Canvas 2D)
-    // =========================================================================
-
-    // 2 grandes cartes principales à gauche
-    const mainCards = [
-        {
-            id: 'qa',
-            title: 'EXPLORE Q&A',
-            subtitle: 'TECHNICAL TRIVIA  •  HISTORICAL RECORDS  •  FAQ',
-            desc: 'Browse the interactive question and answer cards about F1 engineering, aerodynamics, and race history.',
-            x: 84, y: 274, w: 690, h: 196
-        },
-        {
-            id: 'models',
-            title: 'EXPLORE 3D MODELS',
-            subtitle: 'INTERACTIVE 3D VIEWER  •  MULTIPLE VEHICLES',
-            desc: 'Inspect high-fidelity Formula 1 cars, aerodynamic assemblies, and mechanical components.',
-            x: 84, y: 506, w: 690, h: 196
-        }
-    ];
-
-    // 4 sous-modes empilés à droite
-    const subCards = [
-        {
-            id: 'explode',
-            title: 'EXPLODE VIEW',
-            desc: 'Deconstruct vehicle assembly into mechanical components.',
-            x: 822, y: 112, w: 482, h: 126
-        },
-        {
-            id: 'reset',
-            title: 'RESET VIEW',
-            desc: 'Restore default camera angle, zoom, and F1 orientation.',
-            x: 822, y: 268, w: 482, h: 126
-        },
-        {
-            id: 'rotate',
-            title: 'AUTO ROTATE',
-            desc: 'Toggle continuous 360° showcase turntable rotation.',
-            x: 822, y: 424, w: 482, h: 126
-        },
-        {
-            id: 'home',
-            title: 'HOME',
-            desc: 'Close all popups and return to the main overview.',
-            x: 822, y: 580, w: 482, h: 126
-        }
-    ];
-
-    // =========================================================================
-    // 5. Rendu du canvas 2D
-    // =========================================================================
-
-    function render() {
-        const font = UI_FONT;
-        ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-
-        // --- Fond sombre semi-transparent + image F1 discrète ---
-        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.fillStyle = UI_THEME.bgDark;
-        ctx.fill();
-
-        if (bgImage) {
-            ctx.save();
-            drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-            ctx.clip();
-            ctx.globalAlpha = 0.14;
-            ctx.drawImage(bgImage, 0, 0, CANVAS_W, CANVAS_H);
-            ctx.restore();
-        }
-
-        // Lueur radiale subtile
-        const glow = ctx.createRadialGradient(CANVAS_W * 0.35, CANVAS_H * 0.45, 60, CANVAS_W * 0.35, CANVAS_H * 0.45, 680);
-        glow.addColorStop(0, UI_THEME.ultraLight);
-        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        // --- Cadre principal HUD biseauté ---
-        drawChamferedRect(ctx, 20, 20, CANVAS_W - 40, CANVAS_H - 40, 32);
-        ctx.strokeStyle = UI_THEME.baseColor;
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-
-        // Barres d'accent horizontales (haut & bas)
-        ctx.fillStyle = UI_THEME.baseColor;
-        ctx.fillRect(140, 17, 180, 6);
-        ctx.fillRect(140, CANVAS_H - 23, 180, 6);
-
-        // --- En-tête gauche : MODE SELECT ---
-        ctx.fillStyle = UI_THEME.text;
-        ctx.font = `800 58px ${font}`;
-        ctx.textAlign = 'left';
-        ctx.fillText('MODE SELECT', 84, 122);
-
-        ctx.fillStyle = UI_THEME.baseColor;
-        ctx.font = `700 24px ${font}`;
-        ctx.fillText('FORMULA 1 INTERACTIVE ARCHIVE', 84, 162);
-
-        ctx.save();
-        ctx.globalAlpha = 0.8;
-        ctx.fillStyle = UI_THEME.text;
-        ctx.font = `500 18px ${font}`;
-        ctx.fillText('SELECT AN EXPERIENCE TO START. CHOOSE YOUR INTERACTIVE MODULE.', 84, 206);
-        ctx.restore();
-
-        // --- 2 grandes cartes à gauche ---
-        mainCards.forEach((c) => {
-            const isActive = activeTab === c.id;
-
-            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 20);
-            ctx.fillStyle = isActive ? UI_THEME.ultraLight : UI_THEME.bgDark;
-            ctx.fill();
-            ctx.strokeStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
-            ctx.lineWidth = isActive ? 3.5 : 2;
-            ctx.stroke();
-
-            // Ligne d'accent en haut à gauche
-            ctx.fillStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
-            ctx.fillRect(c.x + 34, c.y - 3, 150, 5);
-
-            ctx.fillStyle = UI_THEME.text;
-            ctx.font = `800 40px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(c.title, c.x + 38, c.y + 74);
-
-            ctx.fillStyle = UI_THEME.light;
-            ctx.font = `600 17px ${font}`;
-            ctx.fillText(c.subtitle, c.x + 38, c.y + 104);
-
-            ctx.save();
-            ctx.globalAlpha = 0.9;
-            ctx.fillStyle = UI_THEME.text;
-            ctx.font = `400 21px ${font}`;
-            wrapText(ctx, c.desc, c.x + 38, c.y + 140, c.w - 76, 28);
-            ctx.restore();
-        });
-
-        // --- 4 sous-modes empilés à droite ---
-        subCards.forEach((c) => {
-            let isActive = false;
-            let title = c.title;
-
-            if (c.id === 'explode') {
-                isActive = isExploded;
-                title = isExploded ? 'ASSEMBLE' : 'EXPLODE VIEW';
-            } else if (c.id === 'rotate') {
-                isActive = isAutoRotating;
-            }
-
-            drawChamferedRect(ctx, c.x, c.y, c.w, c.h, 14);
-            ctx.fillStyle = isActive ? UI_THEME.ultraLight : UI_THEME.bgDark;
-            ctx.fill();
-            ctx.strokeStyle = isActive ? UI_THEME.baseColor : UI_THEME.light;
-            ctx.lineWidth = isActive ? 3.5 : 2;
-            ctx.stroke();
-
-            // Petit onglet "SELECT SUB MODE" en haut à gauche
-            ctx.fillStyle = UI_THEME.baseColor;
-            ctx.fillRect(c.x + 18, c.y - 3, 138, 5);
-            ctx.fillStyle = UI_THEME.light;
-            ctx.font = `700 13px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText('SELECT SUB MODE', c.x + 24, c.y + 24);
-
-            // Titre dégagé à gauche
-            ctx.fillStyle = UI_THEME.text;
-            ctx.font = `800 25px ${font}`;
-            ctx.textAlign = 'left';
-            ctx.fillText(title, c.x + 24, c.y + 78);
-
-            // Description à droite
-            ctx.save();
-            ctx.globalAlpha = 0.88;
-            ctx.fillStyle = UI_THEME.text;
-            ctx.font = `400 15px ${font}`;
-            wrapText(ctx, c.desc, c.x + 236, c.y + 58, c.w - 256, 21);
-            ctx.restore();
-        });
-
-        // --- Bandeau vertical latéral droit : FORMULA 1 ARCHIVE ---
-        ctx.save();
-        drawChamferedRect(ctx, CANVAS_W - 76, 160, 44, CANVAS_H - 320, 10);
-        ctx.fillStyle = UI_THEME.ultraLight;
-        ctx.fill();
-        ctx.strokeStyle = UI_THEME.light;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.translate(CANVAS_W - 54, CANVAS_H / 2);
-        ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = UI_THEME.text;
-        ctx.font = `800 20px ${font}`;
-        ctx.textAlign = 'center';
-        ctx.fillText('FORMULA 1 ARCHIVE', 0, 7);
-        ctx.restore();
-
-        texture.needsUpdate = true;
-        refreshRaycasters();
-    }
-
-    // =========================================================================
-    // 6. Contrôle d'ouverture / fermeture et actions des boutons
-    // =========================================================================
-
-    function open() {
-        menuEntity.setAttribute('visible', 'true');
-        setHitZonesActive(true);
         render();
+        panel.classList.add('cliquable');
+        panel.setAttribute('visible', 'true');
+        refreshRaycasters();
     }
 
+    /**
+     * Ferme le carrousel, stoppe l'animation en cours et désactive les interactions.
+     */
     function close() {
-        if (f1QuestionCards) f1QuestionCards.close();
-        if (otherF1Model) otherF1Model.close();
-        if (f1AnswerCard) f1AnswerCard.close();
-        menuEntity.setAttribute('visible', 'false');
-        setHitZonesActive(false);
+        isOpen = false;
+        if (animTimer) {
+            clearInterval(animTimer);
+            animTimer = null;
+        }
+        panel.classList.remove('cliquable');
+        panel.setAttribute('visible', 'false');
+        refreshRaycasters();
     }
 
-    // Zones cliquables des 2 grandes cartes
-    mainCards.forEach((c) => {
-        const hz = createHitZone(menuEntity, {
-            x: c.x, y: c.y, w: c.w, h: c.h,
-            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
-            onClick: () => {
-                activeTab = c.id;
-                if (c.id === 'qa') {
-                    if (f1QuestionCards) f1QuestionCards.open();
-                    if (otherF1Model) otherF1Model.close();
-                } else if (c.id === 'models') {
-                    if (f1QuestionCards) f1QuestionCards.close();
-                    if (f1AnswerCard) f1AnswerCard.close();
-                    if (otherF1Model) otherF1Model.open();
-                }
-                render();
-            }
-        });
-        hitZones.push(hz);
-    });
-
-    // Zones cliquables des 4 sous-modes de droite
-    subCards.forEach((c) => {
-        const hz = createHitZone(menuEntity, {
-            x: c.x, y: c.y, w: c.w, h: c.h,
-            canvasW: CANVAS_W, canvasH: CANVAS_H, planeW: PLANE_W, planeH: PLANE_H,
-            onClick: () => {
-                if (c.id === 'explode') {
-                    isExploded = !isExploded;
-                    if (typeof window.setVueEclatee === 'function') {
-                        window.setVueEclatee(isExploded);
-                    }
-                } else if (c.id === 'reset') {
-                    if (typeof window.resetF1View === 'function') {
-                        window.resetF1View();
-                        isAutoRotating = true;
-                    }
-                } else if (c.id === 'rotate') {
-                    isAutoRotating = !isAutoRotating;
-                    const f1Root = document.getElementById('f1-root');
-                    if (f1Root) {
-                        f1Root.setAttribute('auto-rotate', `speed: ${isAutoRotating ? 12 : 0}`);
-                    }
-                } else if (c.id === 'home') {
-                    close();
-                    window.dispatchEvent(new CustomEvent('hub:return-home'));
-                    return;
-                }
-                render();
-            }
-        });
-        hitZones.push(hz);
-    });
-
-    // Premier rendu + re-rendu dès que la police est chargée
+    // Premier rendu immédiat + re-rendu dès que la police est chargée
     render();
     onFontReady(() => render());
 
-    return {
-        el: menuEntity,
-        open,
-        close
-    };
+    return { open, close, el: panel };
 }

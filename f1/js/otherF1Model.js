@@ -297,16 +297,17 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `700 24px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText(model.name, x + cardW / 2, y + cardH - 40);
+            ctx.fillText(model.name, x + cardW / 2, y + cardH - 28);
 
-            // Crédit de l'auteur en bas à droite de la carte
+
+            // Crédit de l'auteur en bas de la voiture, à droite (au-dessus du nom)
             if (model.author) {
                 ctx.save();
-                ctx.globalAlpha = 0.65;
-                ctx.fillStyle = UI_THEME.light;
-                ctx.font = `500 13px ${font}`;
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = `600 16px ${font}`;
                 ctx.textAlign = 'right';
-                ctx.fillText(`by ${model.author}`, x + cardW - 18, y + cardH - 14);
+                ctx.fillText(`by ${model.author}`, x + cardW - 18, y + thumbH - 8);
                 ctx.restore();
             }
 
