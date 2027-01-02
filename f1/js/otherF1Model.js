@@ -1,5 +1,5 @@
 // js/otherF1Model.js — Carrousel horizontal de sélection des modèles 3D F1 avec glissement fluide (420 ms)
-// Utilise UI_THEME (3 niveaux + bgPopup) avec fond quadrillé style HUD et cartes teintées selon BASE_COLOR.
+// Charge le catalogue et les crédits d'auteurs dynamiquement depuis ../f1/data/otherModel.json.
 
 import { UI_FONT, onFontReady } from '../../share/fonts.js';
 import { UI_THEME } from '../../share/uiTheme.js';
@@ -8,42 +8,35 @@ import { UI_THEME } from '../../share/uiTheme.js';
  * Initialise le panneau carrousel des modèles 3D F1 dans la scène A-Frame.
  */
 export function initOtherF1Model({ sceneEl, onSelectModel }) {
-    // --- Dimensions du canvas 2D et nombre de cartes visibles en même temps ---
     const W = 1280;
     const H = 560;
     const VISIBLE_COUNT = 3;
 
-    // --- Catalogue des modèles 3D ---
-    const models = [
-        { id: 'f1_default', name: 'F1 Concept', glb: 'f1.glb', thumb: '', status: 'READY', author: 'Auteur F1 Concept' },
-        { id: 'cadillac', name: 'Cadillac', glb: 'cadillac.glb', thumb: '../f1/assets/cadillac.png', status: 'READY', author: 'Auteur Cadillac' },
-        { id: 'alpine_a521', name: 'Alpine A521', glb: 'generico.glb', thumb: '../f1/assets/generico.png', status: 'READY', author: 'Auteur Alpine' },
-        { id: 'lotus', name: 'Lotus', glb: 'lotus.glb', thumb: '../f1/assets/lotus.png', status: 'READY', author: 'Auteur Lotus' },
-        { id: 'mclaren', name: 'McLaren', glb: 'mclaren.glb', thumb: '../f1/assets/mclaren.png', status: 'READY', author: 'Auteur McLaren' },
-        { id: 'mclaren2', name: 'McLaren #2', glb: 'mclaren2.glb', thumb: '../f1/assets/mclaren2.jpg', status: 'READY', author: 'Auteur McLaren #2' }
-    ];
-
+    // --- Catalogue des modèles (chargé depuis otherModel.json) ---
+    let models = [];
+    let maxStart = 0;
 
     // --- État de défilement et d'animation ---
-    let targetIndex = 0;       // Index cible de la 1re carte visible (entier)
-    let scrollOffset = 0;      // Position courante interpolée (décimale)
-    let animStartVal = 0;      // Position au départ de l'animation
-    let animStartTime = 0;     // Timestamp de départ (performance.now)
-    let animTimer = null;      // Identifiant du setInterval actif
-    const ANIM_DURATION = 420; // Durée du glissement en ms
-    let isOpen = false;        // Indique si le panneau est actuellement affiché
-    const maxStart = Math.max(0, models.length - VISIBLE_COUNT);
+    let targetIndex = 0;
+    let scrollOffset = 0;
+    let animStartVal = 0;
+    let animStartTime = 0;
+    let animTimer = null;
+    const ANIM_DURATION = 420;
+    let isOpen = false;
 
-    // --- Préchargement et mise en cache des images miniatures ---
     const thumbCache = {};
-    models.forEach((m) => {
-        if (!thumbCache[m.thumb]) {
-            const img = new Image();
-            img.src = m.thumb;
-            img.onload = () => render();
-            thumbCache[m.thumb] = img;
-        }
-    });
+
+    function preloadThumbs() {
+        models.forEach((m) => {
+            if (m.thumb && !thumbCache[m.thumb]) {
+                const img = new Image();
+                img.src = m.thumb;
+                img.onload = () => render();
+                thumbCache[m.thumb] = img;
+            }
+        });
+    }
 
     // --- Canvas 2D et texture dynamique Three.js ---
     const canvas = document.createElement('canvas');
@@ -65,25 +58,39 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         shader: 'flat',
         transparent: true,
         opacity: 1,
-        depthTest: false,  // Reste lisible devant les autres panneaux
+        depthTest: false,
         depthWrite: false,
         side: 'double'
     });
     sceneEl.appendChild(panel);
 
-    // Applique la texture canvas au mesh Three.js une fois l'entité chargée
     panel.addEventListener('loaded', () => {
         const mesh = panel.getObject3D('mesh');
         if (mesh) {
             mesh.material.map = texture;
             mesh.material.needsUpdate = true;
-            mesh.renderOrder = 20; // Priorité d'affichage au premier plan
+            mesh.renderOrder = 20;
         }
     });
 
-    /**
-     * Force les contrôleurs VR à recalculer la liste des objets cliquables.
-     */
+    // --- Chargement asynchrone du catalogue JSON ---
+    fetch('../f1/data/otherModel.json')
+        .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        })
+        .then((data) => {
+            models = Array.isArray(data) ? data : (data.models || []);
+            maxStart = Math.max(0, models.length - VISIBLE_COUNT);
+            targetIndex = 0;
+            scrollOffset = 0;
+            preloadThumbs();
+            render();
+        })
+        .catch((err) => {
+            console.error('Erreur chargement otherModel.json :', err);
+        });
+
     function refreshRaycasters() {
         ['hand-right', 'hand-left'].forEach((id) => {
             const h = document.getElementById(id);
@@ -93,9 +100,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         });
     }
 
-    /**
-     * Trace un rectangle à coins coupés / biseautés sur le canvas 2D.
-     */
     function drawChamferRect(x, y, w, h, c = 14) {
         ctx.beginPath();
         ctx.moveTo(x + c, y);
@@ -109,9 +113,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.closePath();
     }
 
-    /**
-     * Anime le défilement horizontal des cartes vers targetIndex (courbe ease-out cubic).
-     */
     function startAnimation() {
         if (animTimer) {
             clearInterval(animTimer);
@@ -124,7 +125,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         animTimer = setInterval(() => {
             const elapsed = performance.now() - animStartTime;
             const t = Math.min(1, elapsed / ANIM_DURATION);
-            const eased = 1 - Math.pow(1 - t, 3); // Décélération douce à la fin
+            const eased = 1 - Math.pow(1 - t, 3);
 
             scrollOffset = animStartVal + (targetIndex - animStartVal) * eased;
             render();
@@ -135,31 +136,26 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
                 clearInterval(animTimer);
                 animTimer = null;
             }
-        }, 16); // ~60 FPS, compatible WebXR/VR
+        }, 16);
     }
 
-    // Liste dynamique des zones cliquables (reconstruite à chaque render)
     let hitZones = [];
 
-    /**
-     * Redessine l'intégralité du carrousel sur le canvas 2D.
-     */
     function render() {
         hitZones = [];
         const font = UI_FONT;
 
         ctx.clearRect(0, 0, W, H);
 
-        // 1. Fond principal sombre teinté (UI_THEME.bgPopup) + grille technique identique à f1AnswerCard
+        // 1. Fond principal sombre teinté + grille technique
         ctx.save();
         drawChamferRect(4, 4, W - 8, H - 8, 22);
         ctx.fillStyle = UI_THEME.bgPopup;
         ctx.fill();
-        ctx.clip(); // Découpe la grille à l'intérieur du cadre biseauté
+        ctx.clip();
 
-        // Grille technique de fond (allégée pour laisser ressortir les F1)
         ctx.save();
-        ctx.globalAlpha = 0.25; // <-- 0.2 encore plus discret, 0 pour retirer complètement
+        ctx.globalAlpha = 0.25;
         ctx.strokeStyle = UI_THEME.ultraLight;
         ctx.lineWidth = 1.5;
         const stepGrid = 44;
@@ -177,7 +173,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         }
         ctx.restore();
 
-        // Lueur radiale centrale discrète
         const glow = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.55);
         glow.addColorStop(0, UI_THEME.ultraLight);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -185,19 +180,18 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.fillRect(4, 4, W - 8, H - 8);
         ctx.restore();
 
-        // Contour extérieur principal
         drawChamferRect(4, 4, W - 8, H - 8, 22);
         ctx.lineWidth = 3;
         ctx.strokeStyle = UI_THEME.baseColor;
         ctx.stroke();
 
-        // 2. Titre principal en blanc
+        // 2. Titre principal
         ctx.fillStyle = UI_THEME.text;
         ctx.font = `700 32px ${font}`;
         ctx.textAlign = 'left';
         ctx.fillText('3D MODELS', 44, 60);
 
-        // 3. Bouton Fermer (✕) en haut à droite
+        // 3. Bouton Fermer (✕)
         const closeBox = { x: W - 96, y: 24, w: 56, h: 48 };
         drawChamferRect(closeBox.x, closeBox.y, closeBox.w, closeBox.h, 8);
         ctx.fillStyle = UI_THEME.ultraLight;
@@ -211,7 +205,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.fillText('✕', closeBox.x + closeBox.w / 2, closeBox.y + 33);
         hitZones.push({ ...closeBox, action: 'close' });
 
-        // Ligne de séparation sous l'en-tête en blanc légèrement plus épais
         ctx.beginPath();
         ctx.moveTo(40, 88);
         ctx.lineTo(W - 40, 88);
@@ -219,14 +212,13 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        // 4. Flèches de navigation gauche (‹) et droite (›)
+        // 4. Flèches de navigation
         const arrowW = 64;
         const arrowH = 140;
         const arrowY = 230;
         const canPrev = targetIndex > 0;
         const canNext = targetIndex < maxStart;
 
-        // Flèche gauche (‹)
         const prevBox = { x: 24, y: arrowY, w: arrowW, h: arrowH };
         drawChamferRect(prevBox.x, prevBox.y, prevBox.w, prevBox.h, 12);
         ctx.fillStyle = canPrev ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
@@ -243,7 +235,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.restore();
         if (canPrev) hitZones.push({ ...prevBox, action: 'prev' });
 
-        // Flèche droite (›)
         const nextBox = { x: W - 24 - arrowW, y: arrowY, w: arrowW, h: arrowH };
         drawChamferRect(nextBox.x, nextBox.y, nextBox.w, nextBox.h, 12);
         ctx.fillStyle = canNext ? UI_THEME.ultraLight : 'rgba(0, 0, 0, 0.25)';
@@ -260,7 +251,7 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         ctx.restore();
         if (canNext) hitZones.push({ ...nextBox, action: 'next' });
 
-        // 5. Zone de défilement découpée (clip) pour les cartes de modèles
+        // 5. Cartes de modèles
         const areaX = 112;
         const areaW = W - areaX * 2;
         const gap = 28;
@@ -279,19 +270,13 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             const x = areaX + (i - scrollOffset) * step;
             const y = cardY;
 
-            // Ignore les cartes complètement hors de la zone visible
             if (x + cardW < areaX - 20 || x > areaX + areaW + 20) return;
 
-            // Cadre de la carte transparent (contour uniquement, sans fond)
             drawChamferRect(x, y, cardW, cardH, 16);
             ctx.lineWidth = 2.5;
             ctx.strokeStyle = UI_THEME.light;
             ctx.stroke();
 
-
-
-
-            // Miniature du véhicule (ou nom en fallback si l'image n'est pas encore chargée)
             const img = thumbCache[model.thumb];
             if (img && img.complete && img.naturalWidth > 0) {
                 const pad = 14;
@@ -312,9 +297,19 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
             ctx.fillStyle = UI_THEME.text;
             ctx.font = `700 24px ${font}`;
             ctx.textAlign = 'center';
-            ctx.fillText(model.name, x + cardW / 2, y + cardH - 28);
+            ctx.fillText(model.name, x + cardW / 2, y + cardH - 40);
 
-            // Zone cliquable limitée à la partie visible dans la fenêtre découpée
+            // Crédit de l'auteur en bas à droite de la carte
+            if (model.author) {
+                ctx.save();
+                ctx.globalAlpha = 0.65;
+                ctx.fillStyle = UI_THEME.light;
+                ctx.font = `500 13px ${font}`;
+                ctx.textAlign = 'right';
+                ctx.fillText(`by ${model.author}`, x + cardW - 18, y + cardH - 14);
+                ctx.restore();
+            }
+
             const hitX = Math.max(areaX, x);
             const hitRight = Math.min(areaX + areaW, x + cardW);
             if (hitRight > hitX) {
@@ -324,20 +319,20 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
 
         ctx.restore();
 
-        // 6. Indicateur de position en bas (ex: "1 - 3 / 6")
-        const endShown = Math.min(models.length, targetIndex + VISIBLE_COUNT);
+        // 6. Indicateur de position en bas
+        const endShown = models.length > 0 ? Math.min(models.length, targetIndex + VISIBLE_COUNT) : 0;
+        const startShown = models.length > 0 ? targetIndex + 1 : 0;
         ctx.save();
         ctx.globalAlpha = 0.75;
         ctx.fillStyle = UI_THEME.text;
         ctx.font = `600 18px ${font}`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${targetIndex + 1} - ${endShown} / ${models.length}`, W / 2, H - 24);
+        ctx.fillText(`${startShown} - ${endShown} / ${models.length}`, W / 2, H - 24);
         ctx.restore();
 
         texture.needsUpdate = true;
     }
 
-    // --- Gestion des clics sur le plan via les coordonnées UV ---
     panel.addEventListener('click', (evt) => {
         if (!isOpen || !evt.detail?.intersection?.uv) return;
         const uv = evt.detail.intersection.uv;
@@ -362,9 +357,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         }
     });
 
-    /**
-     * Ouvre le carrousel face à la caméra et active les interactions.
-     */
     function open() {
         isOpen = true;
 
@@ -389,9 +381,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         refreshRaycasters();
     }
 
-    /**
-     * Ferme le carrousel, stoppe l'animation en cours et désactive les interactions.
-     */
     function close() {
         isOpen = false;
         if (animTimer) {
@@ -403,7 +392,6 @@ export function initOtherF1Model({ sceneEl, onSelectModel }) {
         refreshRaycasters();
     }
 
-    // Premier rendu immédiat + re-rendu dès que la police est chargée
     render();
     onFontReady(() => render());
 
